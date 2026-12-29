@@ -1,0 +1,116 @@
+import { stringify } from "yaml";
+import { END_MARK, PACKAGE_PATHS, SKILL_PATH, START_MARK } from "./constants";
+import { textPairs } from "./contrast";
+import type { FileMap, SkillConfig } from "./types";
+
+const SHADOWS = { none: "none", low: "0 1px 3px rgba(15, 23, 42, 0.08)", medium: "0 4px 12px rgba(15, 23, 42, 0.14)" };
+const COLOR_ROLES = { canvas: "canvas", surface: "surface", primary: "primary", onPrimary: "on-primary", secondary: "text-secondary", text: "text" } as const;
+
+const bullets = (items: string[], none: string) => (items.length ? items.map((i) => `- ${oneLine(i)}`).join("\n") : none);
+const oneLine = (s: string) => s.replace(/\s+/g, " ").replaceAll("<!--", "").replaceAll("-->", "").trim();
+
+function frontmatter(c: SkillConfig): string {
+  const data = { name: c.project.slug, description: c.project.description.trim(), metadata: { version: c.project.version } };
+  return `---\n${stringify(data, { lineWidth: 0, defaultStringType: "PLAIN", defaultKeyType: "PLAIN" }).replace(/version: (\S+)/, (_, v) => `version: "${v.replaceAll('"', "")}"`)}---\n`;
+}
+
+function skillBody(c: SkillConfig): string {
+  const { project: p, rules: r } = c;
+  return `# ${oneLine(p.displayName)}
+
+## When to use this skill
+${oneLine(p.description)}
+
+## Target stack
+${bullets(r.stack, "No target stack selected.")}
+
+## Workflow
+${r.workflow.map((step, i) => `${i + 1}. ${oneLine(step)}`).join("\n")}
+
+## Guardrails
+${bullets(r.guardrails, "No extra guardrails selected.")}
+
+## References
+- [Design system](references/design-system.md): read before choosing colors, type, spacing, radius or shadow.
+- [Components](references/components.md): read before building or changing any interface component.
+- [Accessibility](references/accessibility.md): read before finishing, and check each rule.
+
+## Done when
+- Every workflow step above has been completed.
+- Every rule in the accessibility reference has been checked.`;
+}
+
+function designSystem(c: SkillConfig): string {
+  const d = c.designDna;
+  const roles = Object.entries(COLOR_ROLES) as [keyof typeof COLOR_ROLES, string][];
+  return `# Design System: ${oneLine(d.name)}
+
+## Color tokens
+| Role | CSS variable | Value |
+|---|---|---|
+${roles.map(([key, name]) => `| ${name} | \`--color-${name}\` | \`${d.colors[key]}\` |`).join("\n")}
+
+## Measured contrast
+| Pair | Ratio | Text AA (4.5:1) |
+|---|---|---|
+${textPairs(d.colors).map((x) => `| ${x.label} | ${x.ratio.toFixed(2)}:1 | ${x.ratio >= 4.5 ? "Passes" : "Fails"} |`).join("\n")}
+
+## Typography
+- Interface font: ${oneLine(d.typography.fontFamily)}
+- Monospace font: ${oneLine(d.typography.monoFontFamily)}
+- Base size: ${d.typography.baseSize}px
+- Heading weight: ${d.typography.headingWeight}
+
+## Spacing
+- Base unit: ${d.spacing.baseUnit}px
+- Scale: ${d.spacing.scale.map((n) => `${n}px`).join(", ")}
+- Density: ${d.density}
+
+## Shape and elevation
+- Radius small: ${d.radius.sm}px
+- Radius default: ${d.radius.default}px
+- Radius large: ${d.radius.lg}px
+- Shadow: ${d.shadow.style} (\`${SHADOWS[d.shadow.style]}\`)
+
+## Motion
+- Duration: ${d.motion?.duration ?? 200}ms
+- Easing: ${oneLine(d.motion?.easing ?? "ease-out")}
+
+## CSS variables
+\`\`\`css
+:root {
+${roles.map(([key, name]) => `  --color-${name}: ${d.colors[key]};`).join("\n")}
+  --radius-sm: ${d.radius.sm}px;
+  --radius: ${d.radius.default}px;
+  --radius-lg: ${d.radius.lg}px;
+  --shadow: ${SHADOWS[d.shadow.style]};
+}
+\`\`\``;
+}
+
+const components = (c: SkillConfig) => `# Component and Layout Rules
+
+${bullets(c.rules.components, "No component rules were selected.")}`;
+
+const accessibility = (c: SkillConfig) => `# Accessibility Rules
+
+Target level: ${c.rules.accessibility.level}
+
+${bullets(c.rules.accessibility.rules, "No accessibility rules were selected.")}`;
+
+export const DEFAULT_TAIL = "\n\n## Custom instructions\n\nAdd project-specific instructions here. Regeneration keeps this section.\n";
+
+/** Generated part of every package file, up to and including the end marker. */
+export function generateHeads(c: SkillConfig): FileMap {
+  const wrap = (body: string) => `${START_MARK}\n\n${body}\n\n${END_MARK}`;
+  const bodies = [skillBody(c), designSystem(c), components(c), accessibility(c)];
+  return Object.fromEntries(PACKAGE_PATHS.map((path, i) => [path, (path === SKILL_PATH ? `${frontmatter(c)}\n` : "") + wrap(bodies[i])]));
+}
+
+/** Splits a file into its generated head and the user's own tail. head is null when the end marker is gone. */
+export function splitFile(content: string): { head: string | null; tail: string } {
+  const at = content.indexOf(END_MARK);
+  if (at >= 0) return { head: content.slice(0, at + END_MARK.length), tail: content.slice(at + END_MARK.length) };
+  const custom = content.indexOf("\n## Custom instructions");
+  return { head: null, tail: custom >= 0 ? `\n${content.slice(custom)}` : DEFAULT_TAIL };
+}

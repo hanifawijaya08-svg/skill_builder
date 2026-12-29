@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "skill-config.schema.json",
+  "title": "Frontend Skill Builder - canonical configuration (M1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "project", "designDna", "rules"],
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["displayName", "slug", "description", "category", "version", "targetAgent", "builderMode", "startMode"],
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "\\S" },
+        "category": { "enum": ["design-system-tokens", "components", "layout-navigation", "authentication-ui", "accessibility", "other"] },
+        "tags": { "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32 } },
+        "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "default": "1.0.0" },
+        "targetAgent": { "const": "antigravity" },
+        "builderMode": { "const": "guided" },
+        "startMode": { "enum": ["blank", "preset"] }
+      }
+    },
+    "designDna": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "colors", "typography", "spacing", "radius", "shadow", "density"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceDnaId": { "type": "string" },
+        "sourceDnaVersion": { "type": "integer", "minimum": 1 },
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canvas", "surface", "primary", "onPrimary", "secondary", "text"],
+          "properties": {
+            "canvas": { "$ref": "#/$defs/hex" },
+            "surface": { "$ref": "#/$defs/hex" },
+            "primary": { "$ref": "#/$defs/hex" },
+            "onPrimary": { "$ref": "#/$defs/hex" },
+            "secondary": { "$ref": "#/$defs/hex" },
+            "text": { "$ref": "#/$defs/hex" }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fontFamily", "monoFontFamily", "baseSize", "headingWeight"],
+          "properties": {
+            "fontFamily": { "type": "string", "minLength": 1 },
+            "monoFontFamily": { "type": "string", "minLength": 1 },
+            "baseSize": { "type": "integer", "minimum": 14, "maximum": 20 },
+            "headingWeight": { "enum": [500, 600, 700, 800] }
+          }
+        },
+        "spacing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baseUnit", "scale"],
+          "properties": {
+            "baseUnit": { "enum": [4, 8] },
+            "scale": { "type": "array", "minItems": 4, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 160 } }
+          }
+        },
+        "radius": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sm", "default", "lg"],
+          "properties": {
+            "sm": { "type": "integer", "minimum": 0, "maximum": 48 },
+            "default": { "type": "integer", "minimum": 0, "maximum": 48 },
+            "lg": { "type": "integer", "minimum": 0, "maximum": 48 }
+          }
+        },
+        "shadow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["style"],
+          "properties": { "style": { "enum": ["none", "low", "medium"] } }
+        },
+        "density": { "enum": ["compact", "balanced", "comfortable"] },
+        "motion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "duration": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 200 },
+            "easing": { "type": "string", "default": "ease-out" }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stack", "guardrails", "components", "workflow", "accessibility"],
+      "properties": {
+        "stack": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "guardrails": { "type": "array", "items": { "type": "string" } },
+        "components": { "type": "array", "items": { "type": "string" } },
+        "workflow": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "accessibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level", "rules"],
+          "properties": {
+            "level": { "enum": ["WCAG 2.2 AA"] },
+            "rules": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": { "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } }
+}

@@ -1,0 +1,56 @@
+# 09 — Acceptance & Testing v1.7 (M1)
+
+**Status:** In Review (pengujian otomatis lulus; menunggu dua gate manual).
+
+## Hasil eksekusi terbaru (2026-12-29)
+- **Typecheck (`npm run typecheck`):** Lulus (`tsc --noEmit`, 0 error).
+- **Lint (`npm run lint`):** Lulus (ESLint flat config Next.js 16).
+- **Unit & Integrasi (`npm test`):** Lulus (Vitest: generator, validator 18 aturan, lifecycle service, YAML escaping, mock adapter Supabase, migrasi `0001_init.sql` pada PostgreSQL via PGlite termasuk uji RLS role `anon`).
+- **Build (`npm run build`):** Lulus (Next.js 16 Turbopack, tanpa warning root `package-lock.json`).
+- **Reproducibility sample ZIP:** `tests/sample.test.ts` menghasilkan SHA-256 identik dengan arsip `Contoh_Skill_modern-frontend-designer.zip`.
+- **E2E Browser (`npm run test:e2e`):** Lulus lewat runner lintas platform `tests/e2e/run.mjs` (mencakup alur 5 langkah, dialog diff regenerasi, keamanan XSS/CSRF/traversal, responsif 320–1440px, aksesibilitas keyboard/focus trap).
+
+**Dua gate manual yang belum dilakukan:**
+1. Uji migrasi dan koneksi terhadap proyek **Supabase live**.
+2. **Runtime smoke test** paket `.agents/skills/modern-frontend-designer/` langsung di Google Antigravity.
+
+## M1 acceptance scenarios
+| TC | Requirement | Skenario | Hasil yang diharapkan |
+|---|---|---|---|
+| TC-001 | FR-001 | Buka UI-03 lalu batal; kemudian konfirmasi UI-04 | Tidak ada proyek saat batal; tepat satu proyek setelah konfirmasi |
+| TC-002 | FR-002, FR-003, FR-004 | Isi nama, deskripsi, kategori, target | Tersimpan; deskripsi kosong atau >1.024 ditolak |
+| TC-003 | FR-005, FR-123, UX-007 | Edit, tutup tab, buka lagi | Konfigurasi sama |
+| TC-004 | FR-006, FR-007 | Cari aksi duplikat/arsip di M1 | Tidak tampil |
+| TC-005 | FR-009 | Cari dan filter di My Skills | Hasil dan URL sesuai |
+| TC-011 | FR-011, FR-018 | Buat DNA bernama, simpan | Muncul di library |
+| TC-012 | FR-012, FR-019 | Terapkan preset | Token disalin ke proyek; preset tidak berubah |
+| TC-013 | FR-013–017 | Ubah warna, font, spacing, radius, shadow | Preview dan `design-system.md` memuat nilai baru |
+| TC-100 | FR-100, FR-101, FR-102 | Generate | Empat file M1; frontmatter sesuai skema |
+| TC-107 | FR-107, FR-110 | Tambah custom instruction lalu regenerate | Teks pengguna utuh |
+| TC-111 | FR-111–113 | Kosongkan `description`, validasi | Error VAL-003; export terblokir |
+| TC-115 | FR-115 | Rusakkan tautan referensi | Error REF-001 menunjuk file dan baris |
+| TC-116 | FR-116 | Kontras teks 2:1 | Warning DNA-002; export tetap boleh |
+| TC-117 | FR-117, FR-118, FR-122 | Jalankan validasi dua kali | Laporan per revisi tersimpan |
+| TC-119 | FR-119, FR-130 | Export proyek valid | ZIP berisi file yang sama dengan snapshot; hash cocok |
+| TC-120 | ADR-012 | Coba export tanpa memperbaiki error (UI dan API) | Ditolak (409) |
+| TC-121 | FR-121 | Lihat hasil kompatibilitas | Hanya klaim pemeriksaan format; runtime "belum diuji" |
+| TC-126 | FR-126 | Kirim konfigurasi di luar skema ke API | 400 dengan path field |
+| TC-127 | FR-127 | Buka proyek | Pengaturan proyek termuat |
+
+## Unit/integration/E2E tests
+Unit: schema, generator (snapshot test), tiap aturan validator, ZIP. Integrasi: API + database. E2E: UI-03 sampai UI-11.
+
+## Accessibility and responsive tests
+Lebar 320, 375, 768, 1024, 1280, 1440px; keyboard saja; skip link; focus trap drawer dan dialog; zoom 200%.
+
+## Security checks
+Anon key ditolak; path traversal ditolak; Markdown berisi `<script>` tidak dieksekusi; tidak ada key di bundle client.
+
+## Performance conditions
+NFR-001 (dashboard ≤3 detik) dan NFR-002 (preview ≤300 ms) diukur pada data 200 proyek.
+
+## Agent compatibility smoke tests
+Ekstrak ZIP ke `.agents/skills/<name>/`, pastikan skill terdaftar, panggil `/<name>`, dan beri tugas yang cocok dengan deskripsi. Catat versi Antigravity dan hasilnya. **Sampai ini dilakukan, produk tidak boleh mengklaim "compatible".**
+
+## Release gate
+Semua TC P0 lulus dengan bukti; smoke test dicatat; tidak ada temuan keamanan terbuka.

@@ -1,0 +1,71 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Badge, Field, PageHeader, Stepper } from "@/components/ui";
+
+const NEW_SKILL_KEY = "new-skill";
+
+function Choice({ name, checked, disabled, onChange, title, note }: { name: string; checked: boolean; disabled?: boolean; onChange?: () => void; title: string; note: string }) {
+  return (
+    <label className={`card flex cursor-pointer gap-3 ${checked ? "border-primary bg-subtle" : ""} ${disabled ? "cursor-not-allowed opacity-60" : ""}`}>
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange ?? (() => {})} className="mt-1 size-4 shrink-0" />
+      <span><span className="block text-sm font-semibold">{title}</span><span className="block text-sm text-muted">{note}</span></span>
+    </label>
+  );
+}
+
+export default function CreateSkill() {
+  const router = useRouter();
+  const [startMode, setStartMode] = useState<"blank" | "preset">("blank");
+  const [displayName, setName] = useState("");
+
+  useEffect(() => {
+    const saved = JSON.parse(sessionStorage.getItem(NEW_SKILL_KEY) ?? "null");
+    if (saved) { setStartMode(saved.startMode ?? "blank"); setName(saved.displayName ?? ""); }
+  }, []);
+
+  const next = (e: React.FormEvent) => {
+    e.preventDefault();
+    const saved = JSON.parse(sessionStorage.getItem(NEW_SKILL_KEY) ?? "{}");
+    sessionStorage.setItem(NEW_SKILL_KEY, JSON.stringify({ ...saved, startMode, displayName: displayName.trim() }));
+    router.push("/skills/new/details");
+  };
+
+  return (
+    <form onSubmit={next} className="flex flex-col gap-6">
+      <div>
+        <Stepper step={1} />
+        <PageHeader title="Create New Skill" description="Start with a guided setup or a reusable preset." />
+      </div>
+      <fieldset className="grid gap-3 md:grid-cols-3">
+        <legend className="mb-2 font-semibold">Builder type</legend>
+        <Choice name="type" checked title="Frontend Skill Builder" note="Design tokens, components and accessibility rules." />
+        <Choice name="type" checked={false} disabled title="Testing Skill Builder" note="Future" />
+        <Choice name="type" checked={false} disabled title="Documentation Skill Builder" note="Future" />
+      </fieldset>
+      <fieldset className="grid gap-3 md:grid-cols-2">
+        <legend className="mb-2 font-semibold">Starting point</legend>
+        <Choice name="start" checked={startMode === "blank"} onChange={() => setStartMode("blank")} title="Start from Scratch" note="Begins with the default tokens and rules; change anything." />
+        <Choice name="start" checked={startMode === "preset"} onChange={() => setStartMode("preset")} title="Use Design DNA Preset" note="Pick a preset or your own Design DNA in step 3." />
+      </fieldset>
+      <fieldset className="grid gap-3 md:grid-cols-3">
+        <legend className="mb-2 font-semibold">Builder mode</legend>
+        <Choice name="mode" checked title="Guided" note="Step by step" />
+        <Choice name="mode" checked={false} disabled title="Visual" note="Planned (M2)" />
+        <Choice name="mode" checked={false} disabled title="AI-Assisted" note="Planned (M4)" />
+      </fieldset>
+      <div className="card flex flex-col gap-4">
+        <p className="text-sm"><strong>Target agent:</strong> Google Antigravity <Badge tone="warning">Runtime not yet verified</Badge></p>
+        <p className="text-sm text-muted">The result is a skill folder with SKILL.md and reference files. Compatibility must be tested in the agent before use.</p>
+        <Field label="Skill Display Name (optional)" hint="You can confirm or change it in the next step.">
+          {(p) => <input {...p} className="input" maxLength={80} placeholder="Modern Frontend Designer" value={displayName} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+      </div>
+      <div className="flex justify-between gap-3">
+        <Link className="btn btn-secondary" href="/dashboard" onClick={() => sessionStorage.removeItem(NEW_SKILL_KEY)}>Cancel</Link>
+        <button className="btn btn-primary" type="submit">Continue to Skill Details</button>
+      </div>
+    </form>
+  );
+}

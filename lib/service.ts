@@ -1,0 +1,269 @@
+import { PACKAGE_PATHS } from "./constants";
+import { DuplicateError, type Store } from "./db/store";
+import { ApiError } from "./errors";
+import { buildZip, describeFiles, MAX_ZIP_BYTES, sha256 } from "./exporter";
+import { DEFAULT_TAIL, generateHeads, splitFile } from "./generator";
+import { BUILTIN_DNA, DEFAULT_DNA } from "./presets";
+import { defaultRules } from "./rules";
+import { configErrors } from "./schema";
+import type { DesignDna, DnaEntry, ExportRow, FileMap, FileRow, ProjectDetail, ProjectMeta, ProjectRow, Report, Rules, SkillConfig } from "./types";
+import { countFailed, validatePackage } from "./validator";
+
+const MAX_FILE_CHARS = 200_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+/** Key order independent: jsonb does not keep the order objects were written in. */
+const stable = (x: unknown): string =>
+  JSON.stringify(x, (_, v) => (isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
+
+export type NewProject = Partial<Pick<ProjectMeta, "displayName" | "slug" | "description" | "category" | "tags" | "version" | "startMode">> & { dnaId?: string };
+export type ProjectPatch = { expectedRevision: number; project?: Partial<ProjectMeta>; designDna?: DesignDna; rules?: Rules };
+
+function assertConfig(config: unknown, draft: boolean) {
+  const fields = configErrors(config, { draft });
+  if (fields.length) throw new ApiError(400, "VALIDATION_FAILED", "Some values are not valid.", fields);
+}
+
+const columns = (p: ProjectMeta) => ({
+  display_name: p.displayName,
+  slug: p.slug,
+  description: p.description,
+  category: p.category,
+  tags: p.tags ?? [],
+  version: p.version,
+  target_agent: p.targetAgent,
+});
+
+export function makeService(store: Store) {
+  async function row(id: string): Promise<ProjectRow> {
+    const [found] = UUID.test(id) ? await store.list<ProjectRow>("skill_projects", { id }) : [];
+    if (!found) throw new ApiError(404, "NOT_FOUND", "Skill not found.");
+    return found;
+  }
+
+  const slugTaken = async (slug: string) => {
+    const used = new Set((await store.list<ProjectRow>("skill_projects")).map((p) => p.slug));
+    let n = 2;
+    let next = slug;
+    while (used.has(next)) next = `${slug.slice(0, 60)}-${n++}`;
+    return new ApiError(409, "SLUG_TAKEN", `The slug "${slug}" is already used. Try "${next}".`, [{ path: "project.slug", message: `already used; try ${next}` }]);
+  };
+
+  /** Bumps the revision only if nobody else saved since `expected`. */
+  async function bump(id: string, expected: number, patch: Record<string, unknown> = {}) {
+    const hit = await store.update<ProjectRow>("skill_projects", { id, revision: expected }, { ...patch, revision: expected + 1, status: "draft" });
+    if (!hit.length) throw new ApiError(409, "REVISION_CONFLICT", "This skill was changed somewhere else. Reload the page to continue.");
+    return hit[0];
+  }
+
+  async function detail(id: string): Promise<ProjectDetail> {
+    const project = await row(id);
+    const [cfg] = await store.list<{ config: SkillConfig }>("skill_configs", { project_id: id });
+    if (!cfg) throw new ApiError(500, "CONFIG_MISSING", "The configuration of this skill is missing.");
+    const files = await store.list<FileRow>("instruction_files", { project_id: id });
+    const reports = await store.list<Report>("validation_reports", { project_id: id, revision: project.revision });
+    const exports = await store.list<ExportRow>("export_snapshots", { project_id: id });
+    const newest = <T extends { created_at: string }>(list: T[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    let stale = false;
+    if (files.length && !configErrors(cfg.config).length) {
+      const heads = generateHeads(cfg.config);
+      stale = files.some((f) => splitFile(f.generated_content).head !== heads[f.path]);
+    } else if (files.length) stale = true;
+    const last = newest(exports);
+    files.sort((a, b) => PACKAGE_PATHS.indexOf(a.path as never) - PACKAGE_PATHS.indexOf(b.path as never));
+    return {
+      project,
+      config: cfg.config,
+      files,
+      report: newest(reports) ?? null,
+      stale,
+      lastExport: last ? (({ files: _files, ...rest }) => rest)(last) : null,
+    };
+  }
+
+  const fileMap = (files: FileRow[]): FileMap => Object.fromEntries(files.map((f) => [f.path, f.content]));
+
+  async function listDna(): Promise<DnaEntry[]> {
+    const own = await store.list<{ id: string; name: string }>("design_dna");
+    const versions = await store.list<{ dna_id: string; version: number; tokens: DesignDna }>("design_dna_versions");
+    const custom = own.map((d) => {
+      const latest = versions.filter((v) => v.dna_id === d.id).sort((a, b) => b.version - a.version)[0];
+      return latest && { id: d.id, builtin: false, version: latest.version, description: "Your own Design DNA.", tokens: latest.tokens };
+    });
+    return [...BUILTIN_DNA, ...custom.filter((d): d is DnaEntry => !!d)];
+  }
+
+  async function snapshotOf(dnaId: string): Promise<DesignDna> {
+    const entry = (await listDna()).find((d) => d.id === dnaId);
+    if (!entry) throw new ApiError(404, "NOT_FOUND", "Design DNA not found.");
+    return { ...structuredClone(entry.tokens), sourceDnaId: entry.id, sourceDnaVersion: entry.version };
+  }
+
+  function assertDna(tokens: unknown) {
+    const probe: SkillConfig = {
+      schemaVersion: "1",
+      project: { displayName: "x", slug: "x", description: "x", category: "other", version: "1.0.0", targetAgent: "antigravity", builderMode: "guided", startMode: "blank" },
+      designDna: tokens as DesignDna,
+      rules: defaultRules(),
+    };
+    assertConfig(probe, false);
+  }
+
+  return {
+    detail,
+    listDna,
+
+    async listProjects() {
+      const all = await store.list<ProjectRow>("skill_projects");
+      return all.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id));
+    },
+
+    async createProject(input: NewProject) {
+      const project: ProjectMeta = {
+        displayName: String(input.displayName ?? "").trim(),
+        slug: String(input.slug ?? "").trim(),
+        description: String(input.description ?? "").trim(),
+        category: input.category ?? "",
+        tags: input.tags ?? [],
+        version: input.version ?? "1.0.0",
+        targetAgent: "antigravity",
+        builderMode: "guided",
+        startMode: input.startMode ?? "blank",
+      };
+      const designDna = input.dnaId ? await snapshotOf(input.dnaId) : await snapshotOf(DEFAULT_DNA.id);
+      const config: SkillConfig = { schemaVersion: "1", project, designDna, rules: defaultRules() };
+      assertConfig(config, false);
+      let created: ProjectRow;
+      try {
+        created = await store.insert<ProjectRow>("skill_projects", { ...columns(project), status: "draft", revision: 1 });
+      } catch (e) {
+        if (e instanceof DuplicateError) throw await slugTaken(project.slug);
+        throw e;
+      }
+      try {
+        await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
+      } catch (e) {
+        await store.remove("skill_projects", { id: created.id });
+        throw e;
+      }
+      return detail(created.id);
+    },
+
+    async updateProject(id: string, patch: ProjectPatch) {
+      const current = await detail(id);
+      if (current.project.revision !== patch.expectedRevision) await bump(id, patch.expectedRevision);
+      const config: SkillConfig = {
+        ...current.config,
+        project: { ...current.config.project, ...(isObject(patch.project) ? patch.project : {}) },
+        designDna: patch.designDna ?? current.config.designDna,
+        rules: patch.rules ?? current.config.rules,
+      };
+      assertConfig(config, true);
+      if (stable(config) === stable(current.config)) return current;
+      try {
+        await bump(id, patch.expectedRevision, columns(config.project));
+      } catch (e) {
+        if (e instanceof DuplicateError) throw await slugTaken(config.project.slug);
+        throw e;
+      }
+      await store.upsert("skill_configs", { project_id: id, schema_version: "1", config }, ["project_id"]);
+      return detail(id);
+    },
+
+    async generate(id: string, { overwrite = false } = {}) {
+      const current = await detail(id);
+      assertConfig(current.config, false);
+      const heads = generateHeads(current.config);
+      const byPath = new Map(current.files.map((f) => [f.path, f]));
+      const edited = current.files.filter((f) => splitFile(f.content).head !== splitFile(f.generated_content).head);
+      if (edited.length && !overwrite) {
+        throw new ApiError(409, "MANUAL_EDITS", "You edited generated text. Regenerating replaces those edits.", undefined, {
+          files: edited.map((f) => ({ path: f.path, before: splitFile(f.content).head ?? f.content, after: heads[f.path] })),
+        });
+      }
+      const next = PACKAGE_PATHS.map((path) => {
+        const old = byPath.get(path);
+        return { path, content: heads[path] + (old ? splitFile(old.content).tail : DEFAULT_TAIL), old };
+      });
+      if (next.every((f) => f.old && f.old.content === f.content && f.old.generated_content === f.content)) return current;
+      await bump(id, current.project.revision);
+      for (const f of next) await store.upsert("instruction_files", { project_id: id, path: f.path, content: f.content, generated_content: f.content }, ["project_id", "path"]);
+      return detail(id);
+    },
+
+    async saveFile(id: string, path: string, content: unknown, expectedRevision: number) {
+      if (!(PACKAGE_PATHS as readonly string[]).includes(path)) throw new ApiError(400, "BAD_PATH", "This file is not part of the package.");
+      if (typeof content !== "string" || content.length > MAX_FILE_CHARS) throw new ApiError(400, "VALIDATION_FAILED", "File content is missing or too large.");
+      const current = await detail(id);
+      const file = current.files.find((f) => f.path === path);
+      if (!file) throw new ApiError(404, "NOT_FOUND", "Generate the skill instructions first.");
+      if (file.content === content && current.project.revision === expectedRevision) return current;
+      await bump(id, expectedRevision);
+      await store.update("instruction_files", { project_id: id, path }, { content });
+      return detail(id);
+    },
+
+    async validate(id: string) {
+      const current = await detail(id);
+      if (!current.files.length) throw new ApiError(409, "NOT_GENERATED", "Generate the skill instructions first.");
+      const findings = validatePackage(current.config, fileMap(current.files));
+      const errors = countFailed(findings, "error");
+      await store.insert("validation_reports", { project_id: id, revision: current.project.revision, errors, warnings: countFailed(findings, "warning"), findings });
+      await store.update("skill_projects", { id, revision: current.project.revision }, { status: errors ? "draft" : "validated" });
+      return detail(id);
+    },
+
+    async exportPackage(id: string, expectedRevision: number) {
+      const current = await detail(id);
+      const { project, report } = current;
+      if (project.revision !== expectedRevision) throw new ApiError(409, "REVISION_CONFLICT", "This skill changed. Reload and validate again.");
+      if (!report) throw new ApiError(409, "NOT_VALIDATED", "Validate the current revision before exporting.");
+      if (current.stale) throw new ApiError(409, "STALE_FILES", "Settings changed after the files were generated. Regenerate, then validate.");
+      const files = fileMap(current.files);
+      if (countFailed(validatePackage(current.config, files), "error")) throw new ApiError(409, "HAS_ERRORS", "Fix all validation errors before exporting.");
+      const zip = buildZip(files);
+      if (zip.length > MAX_ZIP_BYTES) throw new ApiError(409, "TOO_LARGE", "The package is larger than 25 MB.");
+      const snapshot = await store.insert<ExportRow>("export_snapshots", {
+        project_id: id,
+        report_id: report.id,
+        revision: project.revision,
+        version: project.version,
+        files: describeFiles(files),
+        zip_sha256: sha256(zip),
+        zip_bytes: zip.length,
+      });
+      await store.update("skill_projects", { id, revision: project.revision }, { status: "exported" });
+      return snapshot;
+    },
+
+    async download(exportId: string) {
+      const [snapshot] = UUID.test(exportId) ? await store.list<ExportRow>("export_snapshots", { id: exportId }) : [];
+      if (!snapshot) throw new ApiError(404, "NOT_FOUND", "Export not found.");
+      const zip = buildZip(Object.fromEntries(snapshot.files.map((f) => [f.path, f.content])));
+      if (sha256(zip) !== snapshot.zip_sha256) throw new ApiError(500, "HASH_MISMATCH", "The package no longer matches its recorded hash.");
+      const project = await row(snapshot.project_id);
+      return { zip, filename: `${project.slug}-${snapshot.version}.zip` };
+    },
+
+    async saveDna(tokens: DesignDna, id?: string) {
+      if (!isObject(tokens)) throw new ApiError(400, "VALIDATION_FAILED", "Design DNA is missing.");
+      const { sourceDnaId: _a, sourceDnaVersion: _b, ...clean } = tokens;
+      assertDna(clean);
+      let dnaId = id;
+      let version = 1;
+      if (dnaId) {
+        const existing = (await listDna()).find((d) => d.id === dnaId);
+        if (!existing) throw new ApiError(404, "NOT_FOUND", "Design DNA not found.");
+        if (existing.builtin) throw new ApiError(409, "BUILTIN", "Built-in presets cannot be changed. Duplicate it first.");
+        version = existing.version + 1;
+        await store.update("design_dna", { id: dnaId }, { name: clean.name });
+      } else {
+        dnaId = (await store.insert<{ id: string }>("design_dna", { name: clean.name, is_builtin: false })).id;
+      }
+      await store.insert("design_dna_versions", { dna_id: dnaId, version, tokens: clean });
+      return (await listDna()).find((d) => d.id === dnaId)!;
+    },
+
+    snapshotOf,
+  };
+}

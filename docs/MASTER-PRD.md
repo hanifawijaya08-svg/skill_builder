@@ -1,0 +1,126 @@
+# Master PRD: Frontend Skill Builder
+
+**Status:** Draft terkonsolidasi | **Baseline:** v1.0–v1.2 | **Master revision:** v1.3-draft-6 | **Tahap perencanaan:** M1 Core Skill Builder
+
+## Visi dan keputusan
+Membangun Advanced Visual Frontend Skill Builder (Opsi C), menggunakan pendekatan hybrid guided + visual + AI. Target pertama Google Antigravity; kompatibilitas format target harus diuji. Ekspansi: Testing Skill Builder (tahap 2), Documentation Skill Builder (tahap 3). **Tidak** membangun seluruh Universal AI Skill Builder sekaligus.
+
+## Keputusan M1 (disetujui 28 Desember 2026)
+- **Format paket:** `SKILL.md` + `references/design-system.md`, `references/components.md`, `references/accessibility.md`. `agents/ui_metadata.yaml` opsional (tidak ada di struktur skill pada dokumentasi Antigravity).
+- **Akses:** satu pengguna tanpa login. Aplikasi tidak boleh dibuka ke publik tanpa perlindungan akses.
+- **Builder mode:** dipilih di UI-03 Create New Skill; UI-05 tidak lagi menjadi layar terpisah.
+- **Alur:** lima langkah: Create → Details → Design DNA → Rules → Review & Export.
+- **Versi skill** (mulai `1.0.0`) terpisah dari versi dokumen PRD.
+
+## Scope
+Membuat, mengelola, mengonfigurasi Design DNA, menghasilkan instruksi skill, mengedit, memvalidasi, dan mengekspor paket. Produk tidak wajib menghasilkan keseluruhan source code frontend. Preview desain bukan jaminan implementasi identik oleh agent.
+
+## Milestone
+| Milestone | Fokus | Modul |
+|---|---|---|
+| M1 | Core: project, metadata, Design DNA, generator, editor, validator, ZIP | FSB-01, 02, 11, 12 |
+| M2 | Visual: login, layout, components, responsive, live preview, versioning | FSB-03, 04, 05, 07, 10 |
+| M3 | Advanced: animation, embed, multi-page, templates, import | FSB-06, 08 |
+| M4 | AI: prompt-to-configuration, image reference, refinement | FSB-09 |
+
+## Prinsip arsitektur
+- Universal Skill Core modular: registry, metadata, generator, validator, export; versioning dan provider settings ditambahkan bertahap.
+- Satu canonical configuration schema untuk editor, preview, dan generator.
+- Design DNA reusable, independen dari skill; ekspor memakai snapshot versi.
+- Adapter per target agent; tidak mengasumsikan semua agent memiliki format identik.
+- AI proposal perlu review dan persetujuan sebelum diterapkan.
+- Generated sections dipisahkan dari user-defined instructions.
+
+## Indeks dokumen
+1. [Product Foundation](01-product-foundation.md)
+2. [Functional Requirements](02-functional-requirements.md)
+3. [User Journey](03-user-journey.md)
+4. [UI/UX Specification — Application Shell draft](04-ui-ux-specification.md)
+5. [Global Design System — draft v1.3](05-design-system.md)
+   Skema konfigurasi: [Configuration Schema](10-configuration-schema.md)
+6. [Database Schema — draft M1](06-database-schema.md)
+7. [AI Generation Architecture — template](07-ai-generation-architecture.md)
+8. [Technical Blueprint — draft M1](08-technical-blueprint.md)
+9. [Acceptance & Testing — draft M1](09-acceptance-testing.md)
+10. [Architecture Decisions](decisions/architecture-decisions.md)
+11. [Generator Templates](11-generator-templates.md)
+
+## Baseline requirement
+FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokumen terkait.
+
+## Risiko / terbuka
+- Format frontmatter dan lokasi instalasi sudah dicocokkan dengan dokumentasi (lihat [Configuration Schema](10-configuration-schema.md)); **uji jalan skill di Antigravity belum dilakukan**.
+- Multi-user, tenancy, AI provider, keamanan preview M2+, dan kebijakan retensi belum dirinci.
+- Spesifikasi layar UI-12–UI-25 dan AI Architecture v1.5 masih template (M2–M4).
+
+
+## UI screen specification progress
+
+- **UI-01 Dashboard:** draft selesai, menunggu review; detail di [UI-01 Dashboard](ui-screens/UI-01-dashboard.md).
+- **UI-02 My Skills:** draft selesai, menunggu review; detail di [UI-02 My Skills](ui-screens/UI-02-my-skills.md).
+- **UI-03 Create New Skill:** draft selesai, menunggu review; detail di [UI-03 Create New Skill](ui-screens/UI-03-create-new-skill.md).
+- **UI-04 Skill Metadata, UI-06 sampai UI-11:** draft selesai, menunggu review.
+- **UI-05 Builder Mode Selection:** digabung ke UI-03.
+- **UI-12–UI-25:** template belum dirinci (M2–M4).
+- **Google Stitch UI-01:** [Prompt Dashboard](ui-screens/UI-01-google-stitch-prompt.md).
+
+## Project Development Status
+
+**Tanggal baseline:** 28 Desember 2026 (diperbarui 29 Desember 2026). Implementasi M1 telah diekstrak ke repositori Git dan diverifikasi otomatis; dua gate manual (uji Supabase live & smoke test runtime Antigravity) masih menunggu eksekusi.
+
+| Area | Status dokumentasi | Status implementasi | Next action |
+|---|---|---|---|
+| Product Foundation v1.0 | Draft terkonsolidasi | In Review | Review keputusan |
+| Functional Requirements v1.1 | Draft terkonsolidasi | In Review | Petakan FR ke test case |
+| User Journey v1.2 | Draft terkonsolidasi | In Review | Review alur M1 |
+| UI/UX v1.3 — Application Shell | Draft awal | In Review | Review UI-01–UI-11 (M1) |
+| Global Design System v1.3 | Draft awal | In Review | Review tokens, kontras, dan shell |
+| Database v1.4 | Draft M1 | In Review | Uji `0001_init.sql` di proyek Supabase live |
+| AI Architecture v1.5 | Template | Not Started | Definisikan adapter & approval (M4) |
+| Technical Blueprint v1.6 | Draft M1 | In Review | Tentukan perlindungan akses sebelum deploy |
+| Acceptance & Testing v1.7 | Draft M1 | In Review | Jalankan smoke test runtime Antigravity |
+
+**Status yang digunakan:** Not Started, In Progress, Blocked, In Review, Done, Not Verified. Ubah ke **Done** hanya dengan bukti implementasi dan pengujian; catat tanggal, pemilik, dan tautan commit/hasil tes saat tersedia.
+
+## Milestone Progress Tracker
+
+| Milestone | Scope | Status | Progress terverifikasi | Exit criteria |
+|---|---|---|---|---|
+| M1 | Project, Design DNA, instruction generator/editor, validator, ZIP | In Review | Typecheck, lint, Vitest + PGlite, build, sample ZIP SHA-256, dan Playwright E2E (termasuk dialog diff regenerasi) lulus | Uji Supabase live dan smoke test runtime Antigravity selesai |
+| M2 | Visual editor, auth UI, layout, components, responsive, preview, versions | Not Started | Belum dinilai | Preview konsisten dengan schema; UX diuji |
+| M3 | Motion, embeds, templates, import | Not Started | Belum dinilai | Sandbox/allowlist dan import aman diuji |
+| M4 | AI generation, image reference, refinement | Not Started | Belum dinilai | Proposal tervalidasi dan persetujuan pengguna diuji |
+
+**Aturan progres:** persentase dihitung dari requirement yang sudah *implemented + tested + accepted* dibagi total requirement yang masuk scope milestone. Jangan menampilkan 0% sebagai bukti belum ada kode ketika repository belum diperiksa. Scope requirement lintas milestone perlu dipetakan secara eksplisit sebelum perhitungan.
+
+### Log pembaruan milestone (template)
+
+| Date | Milestone | Requirement IDs | Change | Evidence | Owner | Status |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | M1 | FR-001–005, FR-009, FR-011–019, FR-100–122, FR-123, FR-126–127, FR-130 | Repo Git diinisialisasi; quick fixes M1 (dialog diff regenerasi, runner E2E lintas platform + exit code, config root Next.js, ESLint) | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`, SHA-256 sample ZIP identik | Tim / User | In Review |
+
+## Requirement Traceability Index
+
+**Sumber requirement:** [Functional Requirements](02-functional-requirements.md). **Sumber journey dan UI:** [User Journey](03-user-journey.md). Ini adalah indeks tingkat modul, bukan pemetaan final seluruh 132 requirement.
+
+| Requirement range | Module | Milestone utama | UI utama | Test mapping | Status |
+|---|---|---|---|---|---|
+| FR-001–010 | FSB-01 Project Manager | M1 | UI-02–04 | TC-001–010 (planned) | Unmapped detail |
+| FR-011–022 | FSB-02 Design DNA | M1 | UI-06–07 | TC-011–022 (planned) | Unmapped detail |
+| FR-023–034 | FSB-03 Authentication UI | M2 | UI-13 | TC-023–034 (planned) | Unmapped detail |
+| FR-035–044 | FSB-04 Layout | M2 | UI-14 | TC-035–044 (planned) | Unmapped detail |
+| FR-045–055 | FSB-05 Components | M2 | UI-15 | TC-045–055 (planned) | Unmapped detail |
+| FR-056–064 | FSB-06 Motion | M3 | UI-18 | TC-056–064 (planned) | Unmapped detail |
+| FR-065–073 | FSB-07 Responsive | M2 | UI-16 | TC-065–073 (planned) | Unmapped detail |
+| FR-074–081 | FSB-08 Embedded Content | M3 | UI-19 | TC-074–081 (planned) | Unmapped detail |
+| FR-082–090 | FSB-09 AI Generator | M4 | UI-22–24 | TC-082–090 (planned) | Unmapped detail |
+| FR-091–099 | FSB-10 Preview | M2 | UI-12,16 | TC-091–099 (planned) | Unmapped detail |
+| FR-100–110 | FSB-11 Instructions | M1 | UI-09 | TC-100–110 (planned) | Unmapped detail |
+| FR-111–122 | FSB-12 Validation/Export | M1 | UI-10–11 | TC-111–122 (planned) | Unmapped detail |
+| FR-123–132 | Cross-module | M1–M4 | Multiple | TC-123–132 (planned) | Scope mapping pending |
+| NFR-001–010 | Quality constraints | Cross-milestone | Multiple | NFR test IDs TBD | Not Verified |
+| UX-001–008 | UX acceptance | Cross-milestone | Multiple | UX test IDs TBD | Not Verified |
+
+**Traceability record template:** `Requirement ID | Milestone | UI ID | API/Component | Test Case | Implementation Status | Test Result | Evidence Link | Owner | Updated At`.
+
+**Gate sebelum menandai selesai:** (1) requirement diimplementasikan, (2) test case dieksekusi dan lulus, (3) acceptance diverifikasi, (4) bukti dicatat. ID `TC-*` di tabel adalah placeholder perencanaan, belum test case yang dibuat.
