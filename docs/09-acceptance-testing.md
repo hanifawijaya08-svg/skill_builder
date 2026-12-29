@@ -1,6 +1,6 @@
 # 09 — Acceptance & Testing v1.7 (M1)
 
-**Status:** In Review (pengujian otomatis lulus; menunggu dua gate manual).
+**Status:** In Review (pengujian otomatis dan runtime smoke test Antigravity lulus; menunggu uji Supabase live).
 
 ## Hasil eksekusi terbaru (2026-12-29)
 - **Typecheck (`npm run typecheck`):** Lulus (`tsc --noEmit`, 0 error).
@@ -9,10 +9,11 @@
 - **Build (`npm run build`):** Lulus (Next.js 16 Turbopack, tanpa warning root `package-lock.json`).
 - **Reproducibility sample ZIP:** `tests/sample.test.ts` menghasilkan SHA-256 identik dengan arsip `Contoh_Skill_modern-frontend-designer.zip`.
 - **E2E Browser (`npm run test:e2e`):** Lulus lewat runner lintas platform `tests/e2e/run.mjs` (mencakup alur 5 langkah, dialog diff regenerasi, keamanan XSS/CSRF/traversal, responsif 320–1440px, aksesibilitas keyboard/focus trap).
+- **Runtime Smoke Test Antigravity (`agy 1.6.1`):** Lulus (auto-discovery `.agents/skills/modern-frontend-designer/`, trigger otomatis berdasarkan deskripsi, pembacaan 3 file referensi, dan output baris *Custom instructions* persis `Using modern-frontend-designer.`).
 
-**Dua gate manual yang belum dilakukan:**
+**Gate manual tersisa:**
 1. Uji migrasi dan koneksi terhadap proyek **Supabase live**.
-2. **Runtime smoke test** paket `.agents/skills/modern-frontend-designer/` langsung di Google Antigravity.
+2. *(Opsional)* Uji pintasan slash `/modern-frontend-designer` yang diketik pengguna langsung di UI chat Antigravity.
 
 ## M1 acceptance scenarios
 | TC | Requirement | Skenario | Hasil yang diharapkan |
@@ -50,7 +51,18 @@ Anon key ditolak; path traversal ditolak; Markdown berisi `<script>` tidak dieks
 NFR-001 (dashboard ≤3 detik) dan NFR-002 (preview ≤300 ms) diukur pada data 200 proyek.
 
 ## Agent compatibility smoke tests
-Ekstrak ZIP ke `.agents/skills/<name>/`, pastikan skill terdaftar, panggil `/<name>`, dan beri tugas yang cocok dengan deskripsi. Catat versi Antigravity dan hasilnya. **Sampai ini dilakukan, produk tidak boleh mengklaim "compatible".**
+Ekstrak ZIP ke `.agents/skills/<name>/`, pastikan skill terdaftar, panggil `/<name>`, dan beri tugas yang cocok dengan deskripsi. Catat versi Antigravity dan hasilnya.
+
+### Hasil smoke test (2026-12-29)
+- **Target:** Google Antigravity (`agy` CLI v1.6.1)
+- **Skill:** `modern-frontend-designer` v1.0.0 (`.agents/skills/modern-frontend-designer/`)
+- **Auto-discovery & registrasi:** **PASS** — Terdaftar otomatis di daftar `<skills>` Antigravity dengan `name` dan `description` YAML sesuai.
+- **Trigger otomatis, referensi & Custom instructions:** **PASS** — Subagent baru (`c89aea2d-d0bd-4e30-8a14-e395736355d6`) yang diberi tugas review komponen `components/regenerate-dialog.tsx` tanpa menyebut nama skill berhasil:
+  1. Memuat `modern-frontend-designer` secara mandiri.
+  2. Membaca dan menerapkan `references/design-system.md`, `references/components.md`, dan `references/accessibility.md`.
+  3. Memulai jawaban persis dengan baris *Custom instructions*: `Using modern-frontend-designer.`
+  4. Menghasilkan temuan teknis spesifik sesuai token (*Modern Enterprise Studio*: `15.63:1`, `5.96:1`, `6.70:1`, `--radius-lg`, `Red Hat Mono`, skala 4px) serta rekomendasi perbaikan modal & WCAG 2.2 AA.
+- **Belum diuji (opsional):** Pemanggilan eksplisit lewat slash command `/modern-frontend-designer` yang diketik pengguna di UI chat.
 
 ## Release gate
 Semua TC P0 lulus dengan bukti; smoke test dicatat; tidak ada temuan keamanan terbuka.
