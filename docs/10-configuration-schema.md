@@ -61,3 +61,9 @@ Jika pengguna mengedit di dalam blok generated, regenerate wajib menampilkan per
 `schemaVersion` tetap `"1"` agar seluruh skill M1 tetap valid. `project.builderMode` menerima `"guided"` atau `"visual"`. Empat blok opsional tingkat atas ditambahkan: `layout`, `components`, `responsive`, dan `authUi`.
 - Bila keempat blok ini tidak diisi, hasil generate **identik byte-for-byte** dengan M1.
 - Bila salah satu diisi, generator menambahkan bagian Markdown terstruktur di `references/components.md` tanpa nilai `#HEX` mentah (agar aturan `DNA-003` tetap lulus).
+
+## 7. Perluasan opsional M3 (ADR-018, ADR-019)
+Dua blok opsional tingkat atas ditambahkan tanpa migrasi DB baru:
+- `motion`: aturan preset, durasi (`0–1000ms`), easing, properti transisi, hover, page transition, loading, dan `reducedMotion`.
+- `embeds`: tipe konten, aspect ratio, lebar maksimum (`320–1600px`), loading, sandbox (melarang kombinasi `allow-scripts` + `allow-same-origin`), `allowedOrigins` (strict `https://`), dan `fallbackText`.
+Bila tidak diisi, output paket M1/M2 tetap identik byte-for-byte dan validator tetap menjalankan tepat 18 aturan inti.

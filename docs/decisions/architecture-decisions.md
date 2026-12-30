@@ -19,6 +19,9 @@
 | ADR-015 | Live Preview Engine (FSB-10) memakai komponen React deterministik + CSS custom properties dari canonical `SkillConfig` (tanpa `eval` / `dangerouslySetInnerHTML`), mendukung viewport Mobile/Tablet/Desktop, Light/Dark, dan state komponen | Disetujui 31 Des 2026 |
 | ADR-016 | Version History & Restore (UI-17, FR-008, FR-130) menambah migrasi `supabase/migrations/0002_m2_snapshots.sql` (tabel `skill_snapshots`, RLS aktif tanpa policy, grant `service_role`); setiap restore otomatis membuat checkpoint `pre-restore` | Disetujui 31 Des 2026 |
 | ADR-017 | Perluasan backward-compatible `schema/skill-config.schema.json` (dan salinan runtime `lib/skill-config.schema.json`): `schemaVersion` tetap `"1"`, `project.builderMode` menjadi `["guided", "visual"]`, dan menambah objek opsional `layout`, `components`, `responsive`, `authUi` | Disetujui 31 Des 2026 |
+| ADR-018 | M3 memperluas canonical schema secara backward-compatible dengan objek opsional `motion` (`FSB-06`) dan `embeds` (`FSB-08`), memperkaya `references/components.md` sambil tetap menjaga 4 file inti paket (tanpa migrasi DB baru) | Disetujui 31 Des 2026 |
+| ADR-019 | Security-first Embeds & Import: preview embed memakai simulasi deterministik (tanpa `<iframe>` eksternal), `embeds.allowedOrigins` wajib `https://` strict host tanpa wildcard, `embeds.sandbox` melarang kombinasi `allow-scripts` + `allow-same-origin`; Import `UI-21` (M3b) mendukung `SKILL.md` dan `.zip` (≤2 MB) dengan allowlist path dan mempertahankan `## Custom instructions` | Disetujui 31 Des 2026 |
+| ADR-020 | Template Library (`UI-20`, M3b) menyediakan curated built-in skill templates langsung di aplikasi tanpa tabel database baru | Disetujui 31 Des 2026 |
 
 ## Decision template
 - ID:

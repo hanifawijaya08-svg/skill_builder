@@ -186,6 +186,51 @@
         "validationStyle": { "enum": ["inline", "summary"] },
         "loadingStyle": { "enum": ["button-spinner", "disabled-label"] }
       }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preset", "durationMs", "easing", "transitionProperties", "hoverAnimation", "pageTransition", "loadingAnimation", "reducedMotion"],
+      "properties": {
+        "preset": { "enum": ["none", "subtle", "snappy", "expressive"] },
+        "durationMs": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "easing": { "enum": ["linear", "ease-out", "ease-in-out", "cubic-bezier(0.22,1,0.36,1)"] },
+        "transitionProperties": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "enum": ["opacity", "transform", "colors", "shadow", "border-color"] }
+        },
+        "hoverAnimation": { "enum": ["none", "lift", "scale", "color-shift"] },
+        "pageTransition": { "enum": ["none", "fade", "slide-up"] },
+        "loadingAnimation": { "enum": ["spinner", "skeleton", "pulse", "none"] },
+        "reducedMotion": { "enum": ["disable", "fade-only", "instant"] }
+      }
+    },
+    "embeds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentType", "aspectRatio", "maxWidthPx", "responsive", "loading", "sandbox", "allowedOrigins", "fallbackText"],
+      "properties": {
+        "contentType": { "enum": ["iframe", "video", "dashboard", "map", "widget", "document"] },
+        "aspectRatio": { "enum": ["16:9", "4:3", "1:1", "auto"] },
+        "maxWidthPx": { "type": "integer", "minimum": 320, "maximum": 1600 },
+        "responsive": { "type": "boolean" },
+        "loading": { "enum": ["lazy", "eager"] },
+        "sandbox": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "enum": ["allow-scripts", "allow-forms", "allow-popups", "allow-same-origin", "allow-presentation"] }
+        },
+        "allowedOrigins": {
+          "type": "array",
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^https://[a-z0-9-]+(\\.[a-z0-9-]+)+(:[0-9]{1,5})?$" }
+        },
+        "fallbackText": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }
+      }
     }
   },
   "$defs": { "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } }

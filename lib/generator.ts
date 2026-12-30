@@ -142,6 +142,33 @@ const components = (c: SkillConfig) => {
       `- Loading feedback: ${oneLine(a.loadingStyle)}`,
     ].join("\n"));
   }
+  if (c.motion) {
+    const m = c.motion;
+    parts.push([
+      "## Motion & Animation",
+      `- Preset: ${oneLine(m.preset)}`,
+      `- Duration: ${m.durationMs}ms`,
+      `- Easing: ${oneLine(m.easing)}`,
+      `- Transition properties: ${m.transitionProperties.length ? m.transitionProperties.map(oneLine).join(", ") : "none"}`,
+      `- Hover animation: ${oneLine(m.hoverAnimation)}`,
+      `- Page transition: ${oneLine(m.pageTransition)}`,
+      `- Loading animation: ${oneLine(m.loadingAnimation)}`,
+      `- Reduced-motion behavior: ${oneLine(m.reducedMotion)} (respect prefers-reduced-motion)`,
+    ].join("\n"));
+  }
+  if (c.embeds) {
+    const e = c.embeds;
+    parts.push([
+      "## Embedded Content & Sandbox Policy",
+      `- Content type: ${oneLine(e.contentType)}`,
+      `- Aspect ratio: ${oneLine(e.aspectRatio)}`,
+      `- Max width: ${e.maxWidthPx}px (responsive: ${e.responsive ? "yes" : "no"})`,
+      `- Loading behavior: ${oneLine(e.loading)}`,
+      `- Sandbox policy: ${e.sandbox.length ? e.sandbox.map(oneLine).join(" ") : "empty (strictest)"}`,
+      `- Allowed HTTPS origins: ${e.allowedOrigins.length ? e.allowedOrigins.map(oneLine).join(", ") : "none configured yet"}`,
+      `- Fallback content: ${oneLine(e.fallbackText)}`,
+    ].join("\n"));
+  }
   return parts.join("\n\n");
 };
 

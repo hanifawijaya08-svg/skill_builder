@@ -41,7 +41,10 @@ export default function CreateSkill() {
     <form onSubmit={next} className="flex flex-col gap-6">
       <div>
         <Stepper step={1} />
-        <PageHeader title="Create New Skill" description="Start with a guided setup or a reusable preset." />
+        <PageHeader title="Create New Skill" description="Start with a guided setup, a curated template, or an imported skill.">
+          <Link className="btn btn-secondary" href="/templates">Browse Templates</Link>
+          <Link className="btn btn-secondary" href="/skills/import">Import Existing Skill</Link>
+        </PageHeader>
       </div>
       <fieldset className="grid gap-3 md:grid-cols-3">
         <legend className="mb-2 font-semibold">Builder type</legend>

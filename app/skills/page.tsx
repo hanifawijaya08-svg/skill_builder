@@ -75,6 +75,7 @@ function MySkills() {
   return (
     <>
       <PageHeader title="My Skills" description="Manage and continue your skill projects.">
+        <Link className="btn btn-secondary" href="/skills/import">Import Skill</Link>
         <Link className="btn btn-primary" href="/skills/new">Create New Skill</Link>
       </PageHeader>
       {actionError && <Alert>{actionError}</Alert>}

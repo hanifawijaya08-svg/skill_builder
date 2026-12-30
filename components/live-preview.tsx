@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from "react";
 import { resolvedVisual } from "@/lib/visual-defaults";
 import type { SkillConfig } from "@/lib/types";
 
-export type PreviewFocus = "overview" | "components" | "layout" | "auth";
+export type PreviewFocus = "overview" | "components" | "layout" | "auth" | "motion" | "embeds";
 type Viewport = "mobile" | "tablet" | "desktop";
 type Theme = "light" | "dark";
 type ComponentState = "default" | "hover" | "focus" | "disabled" | "loading";
@@ -30,6 +30,9 @@ export function LivePreview({
   const [theme, setTheme] = useState<Theme>("light");
   const [internalFocus, setInternalFocus] = useState<PreviewFocus>("overview");
   const [state, setState] = useState<ComponentState>("default");
+  const [replayKey, setReplayKey] = useState(0);
+  const [simulateReduced, setSimulateReduced] = useState(false);
+  const [simulateFallback, setSimulateFallback] = useState(false);
 
   const focus = controlledFocus ?? internalFocus;
   const setFocus = (next: PreviewFocus) => {
@@ -210,7 +213,7 @@ export function LivePreview({
     <section aria-label="Live preview" className="card flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Preview view">
-          {([["overview", "Overview"], ["components", "Components"], ["layout", "Layout"], ["auth", "Auth UI"]] as const).map(([key, label]) => (
+          {([["overview", "Overview"], ["components", "Components"], ["layout", "Layout"], ["auth", "Auth UI"], ["motion", "Motion"], ["embeds", "Embeds"]] as const).map(([key, label]) => (
             <button key={key} type="button" aria-pressed={focus === key} className={`btn min-h-9 px-3 py-1 text-xs ${focus === key ? "btn-primary" : "btn-secondary"}`} onClick={() => setFocus(key)}>
               {label}
             </button>
@@ -446,6 +449,122 @@ export function LivePreview({
                 ) : (
                   formCard
                 )}
+              </div>
+            );
+          })()}
+
+          {focus === "motion" && (() => {
+            const motion = v.motion;
+            const effectiveMs = simulateReduced && motion.reducedMotion !== "fade-only" ? 0 : motion.durationMs;
+            const hoverStyle: CSSProperties =
+              state === "hover" && !simulateReduced
+                ? motion.hoverAnimation === "lift"
+                  ? { transform: "translateY(-4px)" }
+                  : motion.hoverAnimation === "scale"
+                    ? { transform: "scale(1.03)" }
+                    : motion.hoverAnimation === "color-shift"
+                      ? { borderColor: palette.primary }
+                      : {}
+                : {};
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn btn-secondary min-h-9 px-3 py-1 text-xs" onClick={() => setReplayKey((k) => k + 1)}>
+                    Replay Motion
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={simulateReduced}
+                    className={`btn min-h-9 px-3 py-1 text-xs ${simulateReduced ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => setSimulateReduced((r) => !r)}
+                  >
+                    Simulate reduced-motion
+                  </button>
+                </div>
+                <div
+                  key={replayKey}
+                  style={{
+                    ...cardStyle,
+                    ...hoverStyle,
+                    transitionProperty: motion.transitionProperties.length ? motion.transitionProperties.join(", ") : "none",
+                    transitionDuration: `${effectiveMs}ms`,
+                    transitionTimingFunction: motion.easing,
+                  }}
+                  className="flex flex-col gap-2"
+                >
+                  <span style={{ color: palette.primary, fontFamily: "var(--pv-mono)" }} className="text-xs uppercase">
+                    preset:{motion.preset} · {effectiveMs}ms · {motion.easing}
+                  </span>
+                  <h3 style={{ fontWeight: d.typography.headingWeight }} className="text-lg">
+                    Motion preview card
+                  </h3>
+                  <p style={{ color: palette.secondary }} className="text-xs">
+                    Page transition: <strong>{motion.pageTransition}</strong> · Hover: <strong>{motion.hoverAnimation}</strong> · Loading: <strong>{motion.loadingAnimation}</strong>
+                  </p>
+                  <p style={{ color: palette.secondary }} className="text-xs">
+                    Reduced-motion: <strong>{motion.reducedMotion}</strong> ({simulateReduced ? "simulated ON" : "normal"})
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
+
+          {focus === "embeds" && (() => {
+            const emb = v.embeds;
+            const ratioStyle: CSSProperties =
+              emb.aspectRatio === "16:9" ? { aspectRatio: "16 / 9" }
+                : emb.aspectRatio === "4:3" ? { aspectRatio: "4 / 3" }
+                  : emb.aspectRatio === "1:1" ? { aspectRatio: "1 / 1" }
+                    : { minHeight: 160 };
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span style={{ color: palette.secondary, fontFamily: "var(--pv-mono)" }} className="text-xs">
+                    SIMULATION ONLY · no external iframe loaded
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={simulateFallback}
+                    className={`btn min-h-9 px-3 py-1 text-xs ${simulateFallback ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => setSimulateFallback((f) => !f)}
+                  >
+                    Simulate fallback
+                  </button>
+                </div>
+                <div
+                  style={{
+                    ...cardStyle,
+                    ...ratioStyle,
+                    maxWidth: emb.responsive ? emb.maxWidthPx : Math.min(emb.maxWidthPx, 480),
+                  }}
+                  className="mx-auto flex w-full min-w-0 flex-col items-center justify-center gap-2 text-center"
+                >
+                  {simulateFallback ? (
+                    <>
+                      <span style={{ color: palette.primary }} className="text-xs font-semibold uppercase">Fallback active</span>
+                      <p className="max-w-md text-sm">{emb.fallbackText}</p>
+                    </>
+                  ) : (
+                    <>
+                      <span style={{ fontFamily: "var(--pv-mono)", color: palette.primary }} className="text-xs uppercase">
+                        {emb.contentType} · {emb.aspectRatio} · loading:{emb.loading}
+                      </span>
+                      <p style={{ color: palette.secondary }} className="text-xs">
+                        Max width: {emb.maxWidthPx}px · Responsive: {emb.responsive ? "yes" : "no"}
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-1 pt-1">
+                        {emb.sandbox.map((flag) => (
+                          <span key={flag} style={{ borderColor: palette.border, borderRadius: "var(--pv-radius-sm)" }} className="border px-2 py-0.5 font-mono text-[11px]">
+                            {flag}
+                          </span>
+                        ))}
+                      </div>
+                      <p style={{ color: palette.secondary }} className="max-w-full break-all font-mono text-[11px]">
+                        Origins: {emb.allowedOrigins.length ? emb.allowedOrigins.join(", ") : "none allowlisted"}
+                      </p>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })()}

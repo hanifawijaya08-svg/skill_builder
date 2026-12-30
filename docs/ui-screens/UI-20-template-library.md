@@ -1,25 +1,22 @@
 # UI-20: Template Library
 
-**Milestone:** M3  
-**Status:** TEMPLATE — specification pending v1.3
+**Milestone:** M3 (M3b)  
+**Status:** Diimplementasikan (31 Des 2026) — `/templates`, `/api/templates`, `lib/templates.ts`
 
 ## Goal
-_TBD_
+Menyediakan katalog template skill siap pakai (built-in curated tanpa tabel DB baru) yang mencakup kombinasi Design DNA, rules, layout, components, responsive, auth UI, motion, dan embeds.
 
 ## Entry points and navigation
-_TBD_
+- Rute `/templates` dari navigasi utama dan tombol pintas di Dashboard / Create New Skill.
 
 ## Layout and components
-_TBD_
+- Pencarian & filter kategori; kartu template berisi ringkasan modul, preview palet, dan tombol **Use Template** yang langsung membuat proyek baru atau mengisi konfigurasi awal.
 
 ## User interactions and states
-_TBD_
+- Memilih template membuat salinan independen di `skill_projects` & `skill_configs` (mengikuti prinsip snapshot ADR-005).
 
 ## Validation, errors and accessibility
-_TBD_
+- Semua template built-in wajib lolos validasi schema penuh dan validator 18+ aturan sebelum dirilis.
 
 ## Related FR / UX / test cases
-_TBD_
-
-## Google Stitch prompt
-_TBD_
+- FR-129, ADR-020.

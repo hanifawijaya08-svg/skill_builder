@@ -8,6 +8,7 @@ const NAV = [
   ["/dashboard", "Dashboard"],
   ["/skills/new", "Create Skill"],
   ["/skills", "My Skills"],
+  ["/templates", "Templates"],
   ["/design-dna", "Design DNA"],
   ["/validation", "Validation Center"],
 ] as const;
@@ -58,7 +59,7 @@ function SessionBar({ session }: { session: SessionInfo | null }) {
 const Brand = () => (
   <div className="flex h-16 flex-col justify-center border-b border-line px-5">
     <span className="font-bold">Skill Builder</span>
-    <span className="text-xs text-muted">Frontend · M1</span>
+    <span className="text-xs text-muted">Frontend · M3</span>
   </div>
 );
 

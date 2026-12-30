@@ -62,7 +62,8 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 - **UI-04 Skill Metadata, UI-06 sampai UI-11:** draft selesai, menunggu review.
 - **UI-05 Builder Mode Selection:** digabung ke UI-03.
 - **UI-12–UI-17 (M2):** seluruh layar M2 selesai diimplementasikan (**UI-12 Visual Builder Workspace**, **UI-13 Auth UI Designer**, **UI-14 Layout Designer**, **UI-15 Component Designer**, **UI-16 Responsive Preview**, dan **UI-17 Version History**).
-- **UI-18–UI-25:** template belum dirinci (M3–M4).
+- **UI-18–UI-21 (M3):** seluruh layar M3 selesai diimplementasikan (**UI-18 Animation Designer**, **UI-19 Embedded Content Designer**, **UI-20 Template Library**, dan **UI-21 Import Skill**).
+- **UI-22–UI-25:** template belum dirinci (M4).
 - **Google Stitch UI-01:** [Prompt Dashboard](ui-screens/UI-01-google-stitch-prompt.md).
 
 ## Project Development Status
@@ -89,7 +90,7 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 |---|---|---|---|---|
 | M1 | Project, Design DNA, instruction generator/editor, validator, ZIP | Done | Typecheck, lint, Vitest + PGlite, build, sample ZIP SHA-256, Playwright E2E (21/21, termasuk dialog diff regenerasi), runtime smoke test Antigravity (`agy 1.6.1`), dan uji Supabase live termasuk proteksi akses single-user Supabase Auth / ADR-013 (`npm run test:supabase-live`, 49/49 checks) lulus | Terpenuhi (uji otomatis, Antigravity runtime, Supabase live, dan proteksi akses ADR-013 lulus; `/modern-frontend-designer` UI chat bersifat opsional) |
 | M2 | Visual editor, layout, components, responsive, auth UI, preview, versions, duplicate/archive | Done | M2a + M2b + M2c selesai: ADR-014–017, canonical schema M2, migrasi `0002_m2_snapshots.sql` (live), Live Preview Engine, panel interaktif `Layout`/`Components`/`Responsive`/`Auth UI`, Version History & Restore (`Pre-restore`), Duplicate/Archive/Restore, Export Tokens & File; `vitest` 33 passed, `test:e2e` 26/26, `test:supabase-live` 62/62 lulus | Terpenuhi (uji otomatis, E2E 320–1440px, dan Supabase live termasuk `skill_snapshots` RLS lulus) |
-| M3 | Motion, embeds, templates, import | Not Started | Belum dinilai | Sandbox/allowlist dan import aman diuji |
+| M3 | Motion, embeds, templates, import | Done | M3a + M3b selesai: ADR-018–020, canonical schema M3 (`motion`/`embeds`), simulasi Live Preview, validasi keamanan (`MOT-001`, `EMB-001`, strict HTTPS, sandbox no escape), Template Library `/templates` (4 built-in), Safe Import `/skills/import` (`SKILL.md`/`.zip` ≤2 MB); `vitest` 43 passed, `test:e2e` 28/28, `test:supabase-live` 69/69 lulus | Terpenuhi (sandbox/allowlist, template, import aman, E2E 320–1440px, dan Supabase live lulus) |
 | M4 | AI generation, image reference, refinement | Not Started | Belum dinilai | Proposal tervalidasi dan persetujuan pengguna diuji |
 
 **Aturan progres:** persentase dihitung dari requirement yang sudah *implemented + tested + accepted* dibagi total requirement yang masuk scope milestone. Jangan menampilkan 0% sebagai bukti belum ada kode ketika repository belum diperiksa. Scope requirement lintas milestone perlu dipetakan secara eksplisit sebelum perhitungan.
@@ -103,6 +104,7 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 | 2026-12-30 | M1 | FR-001–005, FR-011–019, FR-100–122, FR-126, FR-130, NFR | Verifikasi migrasi `0001_init.sql`, isolasi RLS `anon`, dan siklus API penuh pada Supabase live (`tests/supabase-live.mjs`) | `npm run test:supabase-live` lulus 35/35 checks; `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` lulus | Tim / User | Done |
 | 2026-12-30 | M1 | ADR-013, NFR | Proteksi akses single-user Supabase Auth untuk deploy Vercel (`proxy.ts`, guard ganda `lib/http.ts`, `/login`, `/api/auth/*`, `components/shell.tsx`, `tests/auth.test.ts`, pembaruan `tests/supabase-live.mjs`) | `npm run typecheck`, `npm run lint`, `npm test` (22 passed, 1 skipped), `npm run build`, `npm run test:e2e` (21/21), `npm run test:supabase-live` (49/49 checks) lulus | Tim / User | Done |
 | 2026-12-31 | M2 | FR-006–008, FR-020, FR-023–032, FR-035–043, FR-045–054, FR-065–073, FR-091–096, FR-120, FR-130, ADR-014–017 | Milestone M2 lengkap (M2a–M2c): spesifikasi UI-12–17, canonical schema M2, migrasi `0002_m2_snapshots.sql`, Visual Workspace & Live Preview, panel interaktif Layout/Components/Responsive/Auth UI, autosave `PATCH`, Version History & Restore (`pre-restore`), Duplicate/Archive/Restore, Export Tokens & File | `npm run typecheck`, `npm run lint`, `npm test` (33 passed, 1 skipped), `npm run build`, `npm run test:e2e` (26/26), `npm run test:supabase-live` (62/62 checks) lulus | Tim / User | Done |
+| 2026-12-31 | M3 | FR-010, FR-056–064, FR-074–081, FR-097, FR-129, ADR-018–020 | Milestone M3 lengkap (M3a–M3b): spesifikasi UI-18–21, canonical schema M3 (`motion`/`embeds`), validasi keamanan `MOT-001` & `EMB-001`, Motion & Embeds panels + simulasi Live Preview, Template Library (`/templates`, 4 built-in), Safe Import (`/skills/import`, `SKILL.md`/`.zip` ≤2 MB) | `npm run typecheck`, `npm run lint`, `npm test` (43 passed, 1 skipped), `npm run build`, `npm run test:e2e` (28/28), `npm run test:supabase-live` (69/69 checks) lulus | Tim / User | Done |
 
 ## Requirement Traceability Index
 

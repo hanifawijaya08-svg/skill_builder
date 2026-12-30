@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LivePreview, type PreviewFocus } from "@/components/live-preview";
 import { SaveError, SavePill } from "@/components/save-status";
 import { Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
-import { AuthUiPanel, ComponentsPanel, LayoutPanel, ResponsivePanel } from "@/components/visual-panels";
+import { AuthUiPanel, ComponentsPanel, EmbedsPanel, LayoutPanel, MotionPanel, ResponsivePanel } from "@/components/visual-panels";
 import { useProject } from "@/lib/client";
 import { textPairs } from "@/lib/contrast";
 import type { Colors, DesignDna } from "@/lib/types";
@@ -26,6 +26,8 @@ const TABS = [
   ["components", "Components"],
   ["responsive", "Responsive"],
   ["auth", "Auth UI"],
+  ["motion", "Motion"],
+  ["embeds", "Embeds"],
 ] as const;
 
 type PanelTab = (typeof TABS)[number][0];
@@ -44,7 +46,14 @@ export default function VisualWorkspace() {
 
   const selectTab = (next: PanelTab) => {
     setTab(next);
-    setPreviewFocus(next === "dna" ? "overview" : next === "components" ? "components" : next === "auth" ? "auth" : "layout");
+    setPreviewFocus(
+      next === "dna" ? "overview"
+        : next === "components" ? "components"
+          : next === "auth" ? "auth"
+            : next === "motion" ? "motion"
+              : next === "embeds" ? "embeds"
+                : "layout",
+    );
   };
 
   const patchDna = (update: (d: DesignDna) => DesignDna) => {
@@ -282,6 +291,22 @@ export default function VisualWorkspace() {
               value={v.authUi}
               isConfigured={Boolean(p.config.authUi)}
               onChange={(authUi) => p.change((c) => ({ ...c, authUi }))}
+            />
+          )}
+
+          {tab === "motion" && (
+            <MotionPanel
+              value={v.motion}
+              isConfigured={Boolean(p.config.motion)}
+              onChange={(motion) => p.change((c) => ({ ...c, motion }))}
+            />
+          )}
+
+          {tab === "embeds" && (
+            <EmbedsPanel
+              value={v.embeds}
+              isConfigured={Boolean(p.config.embeds)}
+              onChange={(embeds) => p.change((c) => ({ ...c, embeds }))}
             />
           )}
         </section>

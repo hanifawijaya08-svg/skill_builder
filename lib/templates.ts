@@ -1,0 +1,175 @@
+import { BUILTIN_DNA } from "./presets";
+import { defaultRules } from "./rules";
+import type { SkillConfig } from "./types";
+import { DEFAULT_AUTH_UI, DEFAULT_COMPONENTS, DEFAULT_EMBEDS, DEFAULT_LAYOUT, DEFAULT_RESPONSIVE, MOTION_PRESETS } from "./visual-defaults";
+
+export type SkillTemplate = {
+  id: string;
+  name: string;
+  summary: string;
+  category: SkillConfig["project"]["category"];
+  modules: string[];
+  config: SkillConfig;
+};
+
+export const SKILL_TEMPLATES: SkillTemplate[] = [
+  {
+    id: "tpl-saas-enterprise",
+    name: "SaaS Enterprise Dashboard",
+    summary: "Balanced light workspace with sticky header, collapsible sidebar, WCAG AA tokens, snappy motion, and safe analytics embeds.",
+    category: "layout-navigation",
+    modules: ["Design DNA", "Layout", "Components", "Responsive", "Auth UI", "Motion", "Embeds"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "SaaS Enterprise Dashboard",
+        slug: "saas-enterprise-dashboard",
+        description: "Standardizes enterprise SaaS dashboards with balanced spacing, accessible data states, and safe analytics embeds. Use when building or reviewing multi-view admin web apps.",
+        category: "layout-navigation",
+        tags: ["saas", "dashboard", "enterprise"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[0].tokens),
+      rules: defaultRules(),
+      layout: { ...DEFAULT_LAYOUT, template: "dashboard", sidebarWidth: 248, headerHeight: 64, containerMaxWidth: 1280, gridColumns: 12, stickyHeader: true, collapsibleSidebar: true, mobileNav: "drawer" },
+      components: { ...DEFAULT_COMPONENTS, buttonVariant: "solid", buttonSize: "md", inputStyle: "outlined", cardStyle: "bordered" },
+      responsive: { ...DEFAULT_RESPONSIVE, mobileLayout: "stack", tabletLayout: "collapsible-sidebar", desktopLayout: "sidebar-grid" },
+      authUi: { ...DEFAULT_AUTH_UI, template: "enterprise", cardWidth: 420, background: "subtle-grid" },
+      motion: structuredClone(MOTION_PRESETS.snappy),
+      embeds: {
+        ...DEFAULT_EMBEDS,
+        contentType: "dashboard",
+        aspectRatio: "16:9",
+        maxWidthPx: 1120,
+        loading: "lazy",
+        sandbox: ["allow-scripts", "allow-popups"],
+        allowedOrigins: ["https://analytics.example.com"],
+        fallbackText: "Open the analytics dashboard directly if embedded charts are blocked.",
+      },
+    },
+  },
+  {
+    id: "tpl-dev-console",
+    name: "Developer Console Dark",
+    summary: "Compact dark developer workbench with crisp monospace hierarchy, keyboard-first rules, and subtle transitions.",
+    category: "design-system-tokens",
+    modules: ["Design DNA", "Layout", "Components", "Responsive", "Auth UI", "Motion"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Developer Console Dark",
+        slug: "developer-console-dark",
+        description: "Applies compact dark slate tokens, monospace diagnostics, and high-contrast keyboard focus states. Use when designing CLI dashboards, logs, or developer portals.",
+        category: "design-system-tokens",
+        tags: ["dark-mode", "developer", "console"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[1].tokens),
+      rules: defaultRules(),
+      layout: { ...DEFAULT_LAYOUT, template: "sidebar", sidebarWidth: 224, headerHeight: 56, containerMaxWidth: 1440, gridColumns: 12, stickyHeader: true, collapsibleSidebar: true, mobileNav: "drawer" },
+      components: {
+        buttonVariant: "outline",
+        buttonSize: "sm",
+        inputStyle: "filled",
+        cardStyle: "bordered",
+        states: { hover: "border", focusRingPx: 2, disabledOpacity: 0.45, loadingIndicator: "skeleton" },
+      },
+      responsive: { ...DEFAULT_RESPONSIVE, typeScale: "compact", spacingScale: "compact", mobileLayout: "stack", tabletLayout: "two-column", desktopLayout: "sidebar-grid" },
+      authUi: { ...DEFAULT_AUTH_UI, template: "minimal", cardWidth: 380, inputStyle: "filled" },
+      motion: structuredClone(MOTION_PRESETS.subtle),
+    },
+  },
+  {
+    id: "tpl-editorial-portal",
+    name: "Editorial Content Portal",
+    summary: "Comfortable top-nav reading experience with warm paper tones, generous whitespace, and safe video embeds.",
+    category: "components",
+    modules: ["Design DNA", "Layout", "Components", "Responsive", "Motion", "Embeds"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Editorial Content Portal",
+        slug: "editorial-content-portal",
+        description: "Guides calm, readable content layouts with generous spacing, clear heading hierarchy, and accessible media embeds. Use when building documentation, blogs, or knowledge bases.",
+        category: "components",
+        tags: ["editorial", "docs", "reading"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[2].tokens),
+      rules: defaultRules(),
+      layout: { ...DEFAULT_LAYOUT, template: "top-nav", sidebarWidth: 220, headerHeight: 68, containerMaxWidth: 1080, gridColumns: 8, stickyHeader: true, collapsibleSidebar: false, mobileNav: "top-menu" },
+      components: {
+        buttonVariant: "soft",
+        buttonSize: "md",
+        inputStyle: "outlined",
+        cardStyle: "flat",
+        states: { hover: "darken", focusRingPx: 2, disabledOpacity: 0.5, loadingIndicator: "pulse" },
+      },
+      responsive: { ...DEFAULT_RESPONSIVE, typeScale: "fluid", spacingScale: "adaptive", mobileLayout: "stack", tabletLayout: "two-column", desktopLayout: "top-nav-grid" },
+      motion: structuredClone(MOTION_PRESETS.expressive),
+      embeds: {
+        ...DEFAULT_EMBEDS,
+        contentType: "video",
+        aspectRatio: "16:9",
+        maxWidthPx: 880,
+        loading: "lazy",
+        sandbox: ["allow-scripts", "allow-presentation"],
+        allowedOrigins: ["https://player.example.com"],
+        fallbackText: "Open the video directly on the media provider if playback is unavailable.",
+      },
+    },
+  },
+  {
+    id: "tpl-mobile-auth-app",
+    name: "Mobile-First Auth & Onboarding",
+    summary: "Split-screen and mobile authentication flow guidelines with inline validation, accessible toggles, and low-friction motion.",
+    category: "authentication-ui",
+    modules: ["Design DNA", "Layout", "Components", "Responsive", "Auth UI", "Motion"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Mobile-First Auth & Onboarding",
+        slug: "mobile-first-auth-onboarding",
+        description: "Defines accessible login, register, password reset, and OTP screens for responsive web apps. Use when building or auditing authentication UI flows.",
+        category: "authentication-ui",
+        tags: ["auth", "onboarding", "mobile-first"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[0].tokens),
+      rules: defaultRules(),
+      layout: { ...DEFAULT_LAYOUT, template: "centered", headerHeight: 56, containerMaxWidth: 960, gridColumns: 4, stickyHeader: false, collapsibleSidebar: false, mobileNav: "bottom-bar" },
+      components: {
+        buttonVariant: "solid",
+        buttonSize: "lg",
+        inputStyle: "outlined",
+        cardStyle: "elevated",
+        states: { hover: "lift", focusRingPx: 3, disabledOpacity: 0.5, loadingIndicator: "spinner" },
+      },
+      responsive: { ...DEFAULT_RESPONSIVE, mobileLayout: "stack", tabletLayout: "two-column", desktopLayout: "top-nav-grid", hideSecondaryOnMobile: true },
+      authUi: {
+        template: "split-screen",
+        formPosition: "right",
+        cardWidth: 440,
+        background: "split-brand",
+        inputStyle: "outlined",
+        buttonStyle: "full-width",
+        showPasswordToggle: true,
+        validationStyle: "inline",
+        loadingStyle: "button-spinner",
+      },
+      motion: structuredClone(MOTION_PRESETS.snappy),
+    },
+  },
+];

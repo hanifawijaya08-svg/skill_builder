@@ -3,6 +3,7 @@ import type { ErrorObject } from "ajv";
 import schema from "./skill-config.schema.json";
 
 export type FieldError = { path: string; message: string };
+export const HTTPS_ORIGIN_RE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const validate = ajv.compile(schema);
@@ -14,8 +15,21 @@ function toField(e: ErrorObject): FieldError {
 
 /** draft = true lets rule lists be empty while the user is still choosing them. */
 export function configErrors(config: unknown, { draft = false } = {}): FieldError[] {
-  if (validate(config)) return [];
-  return (validate.errors ?? [])
-    .filter((e) => !(draft && e.keyword === "minItems" && e.instancePath.startsWith("/rules/")))
-    .map(toField);
+  const errors: FieldError[] = [];
+  if (!validate(config)) {
+    errors.push(
+      ...(validate.errors ?? [])
+        .filter((e) => !(draft && e.keyword === "minItems" && e.instancePath.startsWith("/rules/")))
+        .map(toField),
+    );
+  }
+  const embeds = config && typeof config === "object" ? (config as { embeds?: { sandbox?: unknown } }).embeds : undefined;
+  const sandbox = Array.isArray(embeds?.sandbox) ? embeds.sandbox : [];
+  if (sandbox.includes("allow-scripts") && sandbox.includes("allow-same-origin")) {
+    errors.push({
+      path: "embeds.sandbox",
+      message: "cannot combine allow-scripts and allow-same-origin (sandbox escape risk)",
+    });
+  }
+  return errors;
 }

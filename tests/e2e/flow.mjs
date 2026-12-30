@@ -188,6 +188,27 @@ try {
   await page.getByLabel("Show password visibility toggle").uncheck();
   await saved();
 
+  // M3a: Motion & Animation (UI-18) + Embedded Content & Sandbox Policy (UI-19)
+  await page.getByRole("tab", { name: "Motion", exact: true }).click();
+  await page.getByLabel("Motion preset").selectOption("snappy");
+  await page.getByLabel("Page transition").selectOption("slide-up");
+  await saved();
+  await btn("Replay Motion").click();
+  await btn("Simulate reduced-motion").click();
+  const reducedPressed = (await btn("Simulate reduced-motion").getAttribute("aria-pressed")) === "true";
+
+  await page.getByRole("tab", { name: "Embeds", exact: true }).click();
+  await page.getByLabel("Content type").selectOption("dashboard");
+  await page.getByLabel("Add allowed origin (https://...)").fill("http://evil.com");
+  await btn("Add origin").click();
+  const originRejected = await page.getByText(/strict https:\/\//i).isVisible();
+  await page.getByLabel("Add allowed origin (https://...)").fill("https://charts.example.com");
+  await btn("Add origin").click();
+  await page.getByLabel("Fallback content").fill("Open analytics report directly.");
+  await saved();
+  await btn("Simulate fallback").click();
+  const fallbackShown = await page.getByLabel("Live preview").getByText("Open analytics report directly.").isVisible();
+
   await page.reload();
   await page.getByRole("tab", { name: "Responsive", exact: true }).click();
   const mobileMaxVal = await page.getByLabel("Mobile max (px)").inputValue();
@@ -198,6 +219,15 @@ try {
   const authWidthVal = await page.getByLabel("Card width (px)").inputValue();
   const authPwToggle = await page.getByLabel("Show password visibility toggle").isChecked();
 
+  await page.getByRole("tab", { name: "Motion", exact: true }).click();
+  const motionPresetVal = await page.getByLabel("Motion preset").inputValue();
+  const motionPageVal = await page.getByLabel("Page transition").inputValue();
+
+  await page.getByRole("tab", { name: "Embeds", exact: true }).click();
+  const embedTypeVal = await page.getByLabel("Content type").inputValue();
+  const embedFallbackVal = await page.getByLabel("Fallback content").inputValue();
+  const embedOriginKept = await page.getByText("https://charts.example.com").first().isVisible();
+
   await page.goto(`${BASE}/skills/${id}/validate`);
   await btn("Regenerate and revalidate").click();
   await page.getByText("0 error(s)").waitFor();
@@ -205,21 +235,33 @@ try {
   await page.getByLabel("Edit references/components.md").waitFor();
   const cmpMd = await page.getByLabel("Edit references/components.md").inputValue();
   check(
-    "M2b+M2c layout, components, responsive and auth UI designers persist, preview and generate",
+    "M2b+M2c+M3a visual, motion and embeds designers persist, preview and generate",
     layoutPreviewOk &&
       skeletonVisible &&
+      reducedPressed &&
+      originRejected &&
+      fallbackShown &&
       mobileMaxVal === "600" &&
       hideSecChecked &&
       authTemplateVal === "split-screen" &&
       authWidthVal === "460" &&
       !authPwToggle &&
+      motionPresetVal === "snappy" &&
+      motionPageVal === "slide-up" &&
+      embedTypeVal === "dashboard" &&
+      embedFallbackVal === "Open analytics report directly." &&
+      embedOriginKept &&
       cmpMd.includes("## Layout") &&
       cmpMd.includes("## Component Styling & States") &&
       cmpMd.includes("## Responsive Breakpoints") &&
       cmpMd.includes("## Authentication UI") &&
       cmpMd.includes("- Template: split-screen") &&
       cmpMd.includes("- Card width: 460px") &&
-      cmpMd.includes("- Password visibility toggle: hidden"),
+      cmpMd.includes("- Password visibility toggle: hidden") &&
+      cmpMd.includes("## Motion & Animation") &&
+      cmpMd.includes("## Embedded Content & Sandbox Policy") &&
+      cmpMd.includes("https://charts.example.com") &&
+      cmpMd.includes("Open analytics report directly."),
   );
 
   // M2a: Version History checkpoint & restore (with automatic Pre-restore backup)
@@ -258,12 +300,31 @@ try {
   await page.getByText("Modern Frontend Designer (Copy)").first().waitFor();
   check("duplicate, archive and restore work in My Skills", true);
 
+  // M3b: Template Library (/templates)
+  await page.goto(`${BASE}/templates`);
+  await page.getByLabel("Search templates").fill("Developer Console");
+  await page.getByRole("button", { name: "Use template Developer Console Dark" }).click();
+  await page.waitForURL("**/skills/*/visual");
+  await page.getByLabel("Live preview").waitFor();
+  check("template library searches and creates a project in Visual Workspace", true);
+
+  // M3b: Safe Skill Import (/skills/import)
+  await page.goto(`${BASE}/skills/import`);
+  await page.getByLabel("SKILL.md content").fill(
+    '---\nname: imported-e2e-skill\ndescription: Checks UI focus and spacing. Use for reviews.\nmetadata:\n  version: "1.0.0"\n---\n\nAlways verify focus order.\n',
+  );
+  await btn("Import Skill").click();
+  await page.waitForURL("**/skills/*/instructions");
+  await page.getByLabel("Edit SKILL.md").waitFor();
+  const importedText = await page.getByLabel("Edit SKILL.md").inputValue();
+  check("import skill parses frontmatter and preserves custom instructions", importedText.includes("Always verify focus order."));
+
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
   const traversal = await page.request.put(`${BASE}/api/skills/${id}/files/..%2F..%2Fpackage.json`, { data: { content: "x", expectedRevision: 1 } });
   check("cross-site, non-JSON and traversal writes refused", cross.status() === 403 && plain.status() === 415 && traversal.status() >= 400, `${cross.status()} ${plain.status()} ${traversal.status()}`);
 
-  const paths = ["/dashboard", "/skills", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
+  const paths = ["/dashboard", "/skills", "/templates", "/skills/import", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
   const overflow = [];
   for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });

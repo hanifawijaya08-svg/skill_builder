@@ -1,7 +1,7 @@
 import { parse } from "yaml";
 import { END_MARK, PACKAGE_PATHS, SKILL_PATH, START_MARK } from "./constants";
 import { textPairs } from "./contrast";
-import { configErrors } from "./schema";
+import { configErrors, HTTPS_ORIGIN_RE } from "./schema";
 import type { FileMap, Finding, SkillConfig } from "./types";
 
 type Problem = { message: string; file?: string; line?: number };
@@ -92,6 +92,35 @@ export function validatePackage(config: SkillConfig, files: FileMap): Finding[] 
   });
   check("DOC-003", "error", "Generated block markers are intact", "Restore the markers, or regenerate the files.",
     marker !== undefined && bad("The generated block markers are missing, duplicated or out of order.", marker[0]));
+  if (config.motion) {
+    const cmpText = at("references/components.md");
+    const hasSection = cmpText.includes("## motion & animation");
+    const hasReduced = cmpText.includes("reduced-motion") || cmpText.includes("reduced motion");
+    check(
+      "MOT-001",
+      "warning",
+      "Motion guidelines include reduced-motion behavior",
+      "Regenerate instructions so references/components.md documents prefers-reduced-motion.",
+      (!hasSection || !hasReduced) && bad("references/components.md is missing the Motion & Animation section or reduced-motion guidance.", "references/components.md"),
+    );
+  }
+  if (config.embeds) {
+    const sandbox = config.embeds.sandbox ?? [];
+    const unsafeSandbox = sandbox.includes("allow-scripts") && sandbox.includes("allow-same-origin");
+    const badOrigin = (config.embeds.allowedOrigins ?? []).find((o) => !HTTPS_ORIGIN_RE.test(o));
+    check(
+      "EMB-001",
+      "error",
+      "Embed sandbox and HTTPS origin allowlist are safe",
+      "Remove allow-same-origin when allow-scripts is enabled and use strict https:// host origins.",
+      (unsafeSandbox || Boolean(badOrigin)) &&
+        bad(
+          unsafeSandbox
+            ? "Sandbox cannot combine allow-scripts and allow-same-origin (sandbox escape risk)."
+            : `Allowed origin "${badOrigin}" must be a strict https:// origin without wildcards.`,
+        ),
+    );
+  }
   return findings;
 }
 

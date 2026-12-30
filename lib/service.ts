@@ -3,18 +3,22 @@ import { DuplicateError, type Store } from "./db/store";
 import { ApiError } from "./errors";
 import { buildZip, describeFiles, MAX_ZIP_BYTES, sha256 } from "./exporter";
 import { DEFAULT_TAIL, generateHeads, splitFile } from "./generator";
+import { parseSkillImport, type ImportInput } from "./importer";
 import { BUILTIN_DNA, DEFAULT_DNA } from "./presets";
 import { defaultRules } from "./rules";
 import { configErrors } from "./schema";
+import { SKILL_TEMPLATES } from "./templates";
 import type {
   AuthUiConfig,
   ComponentsConfig,
   DesignDna,
   DnaEntry,
+  EmbedsConfig,
   ExportRow,
   FileMap,
   FileRow,
   LayoutConfig,
+  MotionConfig,
   ProjectDetail,
   ProjectMeta,
   ProjectRow,
@@ -45,6 +49,8 @@ export type ProjectPatch = {
   components?: ComponentsConfig;
   responsive?: ResponsiveConfig;
   authUi?: AuthUiConfig;
+  motion?: MotionConfig;
+  embeds?: EmbedsConfig;
 };
 
 function assertConfig(config: unknown, draft: boolean) {
@@ -94,6 +100,17 @@ export function makeService(store: Store) {
     let n = 2;
     while (used.has(candidate)) {
       const suffix = `-copy-${n++}`;
+      candidate = `${base.slice(0, 64 - suffix.length).replace(/-+$/, "")}${suffix}`;
+    }
+    return candidate;
+  }
+
+  function nextUniqueSlug(base: string, used: Set<string>): string {
+    if (!used.has(base)) return base;
+    let n = 2;
+    let candidate = base;
+    while (used.has(candidate)) {
+      const suffix = `-${n++}`;
       candidate = `${base.slice(0, 64 - suffix.length).replace(/-+$/, "")}${suffix}`;
     }
     return candidate;
@@ -192,6 +209,87 @@ export function makeService(store: Store) {
       return detail(created.id);
     },
 
+    async createFromTemplate(templateId: string, overrides?: { displayName?: unknown; slug?: unknown }) {
+      const template = SKILL_TEMPLATES.find((t) => t.id === templateId);
+      if (!template) throw new ApiError(404, "NOT_FOUND", "Template not found.");
+
+      const config: SkillConfig = structuredClone(template.config);
+      const overrideName = typeof overrides?.displayName === "string" ? overrides.displayName.trim() : "";
+      if (overrideName) config.project.displayName = overrideName.slice(0, 80);
+
+      const used = new Set((await store.list<ProjectRow>("skill_projects")).map((p) => p.slug));
+      const overrideSlug = typeof overrides?.slug === "string" ? overrides.slug.trim() : "";
+      config.project.slug = overrideSlug ? overrideSlug : nextUniqueSlug(config.project.slug, used);
+      assertConfig(config, false);
+
+      let created: ProjectRow;
+      try {
+        created = await store.insert<ProjectRow>("skill_projects", { ...columns(config.project), status: "draft", revision: 1 });
+      } catch (e) {
+        if (e instanceof DuplicateError) throw await slugTaken(config.project.slug);
+        throw e;
+      }
+      try {
+        await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
+        const heads = generateHeads(config);
+        for (const path of PACKAGE_PATHS) {
+          const content = heads[path] + DEFAULT_TAIL;
+          await store.upsert("instruction_files", { project_id: created.id, path, content, generated_content: content }, ["project_id", "path"]);
+        }
+      } catch (e) {
+        await store.remove("skill_projects", { id: created.id });
+        throw e;
+      }
+      return detail(created.id);
+    },
+
+    async importSkill(input: ImportInput) {
+      const parsed = parseSkillImport(input);
+      const used = new Set((await store.list<ProjectRow>("skill_projects")).map((p) => p.slug));
+      const slug = parsed.explicitSlug ? parsed.slug : nextUniqueSlug(parsed.slug, used);
+
+      const designDna = await snapshotOf(DEFAULT_DNA.id);
+      const config: SkillConfig = {
+        schemaVersion: "1",
+        project: {
+          displayName: parsed.displayName,
+          slug,
+          description: parsed.description,
+          category: parsed.category,
+          tags: [],
+          version: parsed.version,
+          targetAgent: "antigravity",
+          builderMode: "guided",
+          startMode: "blank",
+        },
+        designDna,
+        rules: defaultRules(),
+      };
+      assertConfig(config, false);
+
+      let created: ProjectRow;
+      try {
+        created = await store.insert<ProjectRow>("skill_projects", { ...columns(config.project), status: "draft", revision: 1 });
+      } catch (e) {
+        if (e instanceof DuplicateError) throw await slugTaken(config.project.slug);
+        throw e;
+      }
+      try {
+        await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
+        const heads = generateHeads(config);
+        for (const path of PACKAGE_PATHS) {
+          const tail = parsed.tails[path] ?? DEFAULT_TAIL;
+          const content = heads[path] + tail;
+          const generated = heads[path] + DEFAULT_TAIL;
+          await store.upsert("instruction_files", { project_id: created.id, path, content, generated_content: generated }, ["project_id", "path"]);
+        }
+      } catch (e) {
+        await store.remove("skill_projects", { id: created.id });
+        throw e;
+      }
+      return { detail: await detail(created.id), importedFiles: parsed.importedFiles };
+    },
+
     async updateProject(id: string, patch: ProjectPatch) {
       const current = await detail(id);
       if (current.project.revision !== patch.expectedRevision) await bump(id, patch.expectedRevision);
@@ -204,6 +302,8 @@ export function makeService(store: Store) {
         ...(patch.components !== undefined ? { components: patch.components } : {}),
         ...(patch.responsive !== undefined ? { responsive: patch.responsive } : {}),
         ...(patch.authUi !== undefined ? { authUi: patch.authUi } : {}),
+        ...(patch.motion !== undefined ? { motion: patch.motion } : {}),
+        ...(patch.embeds !== undefined ? { embeds: patch.embeds } : {}),
       };
       assertConfig(config, true);
       if (stable(config) === stable(current.config)) return current;

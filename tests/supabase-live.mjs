@@ -107,6 +107,8 @@ delete childEnv.DATA_BACKEND;
 let server = null;
 let createdProjectId = null;
 let duplicatedProjectId = null;
+let templateProjectId = null;
+let importedProjectId = null;
 let createdDnaId = null;
 let ephemeralAdminId = null;
 let ephemeralOtherId = null;
@@ -505,6 +507,95 @@ try {
     `hasPreRestore=${hasPreRestore}`,
   );
 
+  // 3c. M3 live API lifecycle (embed security rejection, safe motion+embeds, templates, safe import)
+  const unsafeEmbedRes = await reqJson(`/api/skills/${createdProjectId}`, {
+    method: "PATCH",
+    body: {
+      expectedRevision: 7,
+      embeds: {
+        contentType: "iframe",
+        aspectRatio: "16:9",
+        maxWidthPx: 960,
+        responsive: true,
+        loading: "lazy",
+        sandbox: ["allow-scripts", "allow-same-origin"],
+        allowedOrigins: [],
+        fallbackText: "Fallback text.",
+      },
+    },
+  });
+  assert(
+    "PATCH /api/skills/:id rejects unsafe embed sandbox (400 VALIDATION_FAILED)",
+    unsafeEmbedRes.status === 400 && unsafeEmbedRes.json?.error?.code === "VALIDATION_FAILED",
+    `status=${unsafeEmbedRes.status}, code=${unsafeEmbedRes.json?.error?.code}`,
+  );
+
+  const m3PatchRes = await reqJson(`/api/skills/${createdProjectId}`, {
+    method: "PATCH",
+    body: {
+      expectedRevision: 7,
+      motion: {
+        preset: "snappy",
+        durationMs: 140,
+        easing: "cubic-bezier(0.22,1,0.36,1)",
+        transitionProperties: ["opacity", "transform"],
+        hoverAnimation: "lift",
+        pageTransition: "slide-up",
+        loadingAnimation: "skeleton",
+        reducedMotion: "disable",
+      },
+      embeds: {
+        contentType: "dashboard",
+        aspectRatio: "16:9",
+        maxWidthPx: 1000,
+        responsive: true,
+        loading: "lazy",
+        sandbox: ["allow-scripts", "allow-popups"],
+        allowedOrigins: ["https://charts.example.com"],
+        fallbackText: "Open analytics report directly.",
+      },
+    },
+  });
+  assert(
+    "PATCH /api/skills/:id persists M3 motion and safe embeds (rev 8)",
+    m3PatchRes.status === 200 && m3PatchRes.json?.project?.revision === 8,
+    `status=${m3PatchRes.status}, rev=${m3PatchRes.json?.project?.revision}`,
+  );
+
+  const tplListRes = await reqJson("/api/templates");
+  assert(
+    "GET /api/templates returns curated built-in templates",
+    tplListRes.status === 200 && Array.isArray(tplListRes.json?.templates) && tplListRes.json.templates.length >= 4,
+    `status=${tplListRes.status}, count=${tplListRes.json?.templates?.length ?? 0}`,
+  );
+
+  const tplCreateRes = await reqJson("/api/templates", {
+    method: "POST",
+    body: { templateId: tplListRes.json.templates[0].id, slug: `live-tpl-${stamp}` },
+  });
+  templateProjectId = tplCreateRes.json?.project?.id ?? null;
+  assert(
+    "POST /api/templates creates skill project from template",
+    tplCreateRes.status === 200 && Boolean(templateProjectId) && tplCreateRes.json?.files?.length === 4,
+    `status=${tplCreateRes.status}, files=${tplCreateRes.json?.files?.length ?? 0}`,
+  );
+
+  const importRes = await reqJson("/api/skills/import", {
+    method: "POST",
+    body: {
+      mode: "markdown",
+      slug: `live-import-${stamp}`,
+      content: "---\nname: live-import\ndescription: Verifies live safe import. Use for tests.\nmetadata:\n  version: \"1.0.0\"\n---\n\nLive imported custom note.\n",
+    },
+  });
+  importedProjectId = importRes.json?.detail?.project?.id ?? null;
+  const importedSkillMd = (importRes.json?.detail?.files ?? []).find((f) => f.path === "SKILL.md")?.content ?? "";
+  assert(
+    "POST /api/skills/import preserves custom instructions in live DB",
+    importRes.status === 200 && Boolean(importedProjectId) && importedSkillMd.includes("Live imported custom note."),
+    `status=${importRes.status}`,
+  );
+
   const logoutRes = await reqJson("/api/auth/logout", { method: "POST", body: {} });
   assert(
     "POST /api/auth/logout clears session cookies",
@@ -573,6 +664,22 @@ try {
 } finally {
   if (server && !server.killed) server.kill();
   closeSync(logFd);
+
+  if (importedProjectId) {
+    const { error: delErr } = await admin.from("skill_projects").delete().eq("id", importedProjectId);
+    const { data: left, error: chkErr } = await admin.from("skill_projects").select("id").eq("id", importedProjectId);
+    const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
+    if (!ok) cleanupFailed = true;
+    record("cleanup imported skill_projects row (and cascade)", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
+  }
+
+  if (templateProjectId) {
+    const { error: delErr } = await admin.from("skill_projects").delete().eq("id", templateProjectId);
+    const { data: left, error: chkErr } = await admin.from("skill_projects").select("id").eq("id", templateProjectId);
+    const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
+    if (!ok) cleanupFailed = true;
+    record("cleanup template skill_projects row (and cascade)", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
+  }
 
   if (duplicatedProjectId) {
     const { error: delErr } = await admin.from("skill_projects").delete().eq("id", duplicatedProjectId);

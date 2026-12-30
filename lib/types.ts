@@ -60,6 +60,26 @@ export type AuthUiConfig = {
   validationStyle: "inline" | "summary";
   loadingStyle: "button-spinner" | "disabled-label";
 };
+export type MotionConfig = {
+  preset: "none" | "subtle" | "snappy" | "expressive";
+  durationMs: number;
+  easing: "linear" | "ease-out" | "ease-in-out" | "cubic-bezier(0.22,1,0.36,1)";
+  transitionProperties: ("opacity" | "transform" | "colors" | "shadow" | "border-color")[];
+  hoverAnimation: "none" | "lift" | "scale" | "color-shift";
+  pageTransition: "none" | "fade" | "slide-up";
+  loadingAnimation: "spinner" | "skeleton" | "pulse" | "none";
+  reducedMotion: "disable" | "fade-only" | "instant";
+};
+export type EmbedsConfig = {
+  contentType: "iframe" | "video" | "dashboard" | "map" | "widget" | "document";
+  aspectRatio: "16:9" | "4:3" | "1:1" | "auto";
+  maxWidthPx: number;
+  responsive: boolean;
+  loading: "lazy" | "eager";
+  sandbox: ("allow-scripts" | "allow-forms" | "allow-popups" | "allow-same-origin" | "allow-presentation")[];
+  allowedOrigins: string[];
+  fallbackText: string;
+};
 export type ProjectMeta = {
   displayName: string;
   slug: string;
@@ -80,6 +100,8 @@ export type SkillConfig = {
   components?: ComponentsConfig;
   responsive?: ResponsiveConfig;
   authUi?: AuthUiConfig;
+  motion?: MotionConfig;
+  embeds?: EmbedsConfig;
 };
 export type FileMap = Record<string, string>;
 export type Finding = {

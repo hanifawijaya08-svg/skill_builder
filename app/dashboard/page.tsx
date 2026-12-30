@@ -53,6 +53,8 @@ export default function Dashboard() {
               <section className="card flex flex-col gap-2" aria-labelledby="quick">
                 <h2 id="quick" className="text-lg font-semibold">Quick Actions</h2>
                 <Link className="btn btn-secondary" href="/skills">Open My Skills</Link>
+                <Link className="btn btn-secondary" href="/templates">Browse Templates</Link>
+                <Link className="btn btn-secondary" href="/skills/import">Import Skill</Link>
                 <Link className="btn btn-secondary" href="/design-dna">Manage Design DNA</Link>
                 <Link className="btn btn-secondary" href="/validation">Validation Center</Link>
               </section>
@@ -63,7 +65,7 @@ export default function Dashboard() {
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
               <li><strong>Frontend Skill Builder</strong>: available (Guided mode)</li>
               <li><strong>Visual builder</strong>: available (M2 — Layout, Components, Responsive, Auth UI &amp; Live Preview)</li>
-              <li className="text-muted">Advanced builder: planned (M3)</li>
+              <li><strong>Advanced builder (M3)</strong>: available — Motion, Embeds, Templates &amp; Safe Import</li>
               <li className="text-muted">AI-assisted builder: planned (M4)</li>
               <li className="text-muted">Testing and Documentation builders: roadmap</li>
             </ul>

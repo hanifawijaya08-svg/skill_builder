@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Alert, Badge, Field } from "@/components/ui";
-import type { AuthUiConfig, ComponentsConfig, LayoutConfig, ResponsiveConfig } from "@/lib/types";
-import { DEFAULT_AUTH_UI, DEFAULT_COMPONENTS, DEFAULT_LAYOUT, DEFAULT_RESPONSIVE } from "@/lib/visual-defaults";
+import { HTTPS_ORIGIN_RE } from "@/lib/schema";
+import type { AuthUiConfig, ComponentsConfig, EmbedsConfig, LayoutConfig, MotionConfig, ResponsiveConfig } from "@/lib/types";
+import { DEFAULT_AUTH_UI, DEFAULT_COMPONENTS, DEFAULT_EMBEDS, DEFAULT_LAYOUT, DEFAULT_MOTION, DEFAULT_RESPONSIVE, MOTION_PRESETS } from "@/lib/visual-defaults";
 
 function BoundedNumber({
   label,
@@ -382,6 +383,301 @@ export function AuthUiPanel({
       <div>
         <button type="button" className="btn btn-secondary text-xs" onClick={() => onChange(DEFAULT_AUTH_UI)}>
           Reset auth UI defaults
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const TRANSITION_PROPS: MotionConfig["transitionProperties"] = ["opacity", "transform", "colors", "shadow", "border-color"];
+const SANDBOX_FLAGS: EmbedsConfig["sandbox"] = ["allow-scripts", "allow-forms", "allow-popups", "allow-same-origin", "allow-presentation"];
+
+export function MotionPanel({
+  value,
+  isConfigured,
+  onChange,
+}: {
+  value: MotionConfig;
+  isConfigured: boolean;
+  onChange: (next: MotionConfig) => void;
+}) {
+  const patch = (partial: Partial<MotionConfig>) => onChange({ ...value, ...partial });
+  const toggleProp = (prop: MotionConfig["transitionProperties"][number]) => {
+    const has = value.transitionProperties.includes(prop);
+    const next = has ? value.transitionProperties.filter((p) => p !== prop) : [...value.transitionProperties, prop];
+    patch({ transitionProperties: next });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Motion &amp; Animation</h2>
+        <Badge tone={isConfigured ? "success" : "neutral"}>{isConfigured ? "Active" : "Defaults"}</Badge>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Motion preset">
+          {(props) => (
+            <select
+              {...props}
+              className="input"
+              value={value.preset}
+              onChange={(e) => {
+                const preset = e.target.value as MotionConfig["preset"];
+                onChange(structuredClone(MOTION_PRESETS[preset]));
+              }}
+            >
+              <option value="none">None (instant)</option>
+              <option value="subtle">Subtle (200ms)</option>
+              <option value="snappy">Snappy (140ms)</option>
+              <option value="expressive">Expressive (320ms)</option>
+            </select>
+          )}
+        </Field>
+        <BoundedNumber label="Duration (ms)" value={value.durationMs} min={0} max={1000} step={20} onCommit={(durationMs) => patch({ durationMs })} />
+        <Field label="Easing">
+          {(props) => (
+            <select {...props} className="input" value={value.easing} onChange={(e) => patch({ easing: e.target.value as MotionConfig["easing"] })}>
+              <option value="linear">linear</option>
+              <option value="ease-out">ease-out</option>
+              <option value="ease-in-out">ease-in-out</option>
+              <option value="cubic-bezier(0.22,1,0.36,1)">cubic-bezier(0.22,1,0.36,1)</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Hover animation">
+          {(props) => (
+            <select {...props} className="input" value={value.hoverAnimation} onChange={(e) => patch({ hoverAnimation: e.target.value as MotionConfig["hoverAnimation"] })}>
+              <option value="none">None</option>
+              <option value="lift">Lift</option>
+              <option value="scale">Scale</option>
+              <option value="color-shift">Color shift</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Page transition">
+          {(props) => (
+            <select {...props} className="input" value={value.pageTransition} onChange={(e) => patch({ pageTransition: e.target.value as MotionConfig["pageTransition"] })}>
+              <option value="none">None</option>
+              <option value="fade">Fade</option>
+              <option value="slide-up">Slide up</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Loading animation">
+          {(props) => (
+            <select {...props} className="input" value={value.loadingAnimation} onChange={(e) => patch({ loadingAnimation: e.target.value as MotionConfig["loadingAnimation"] })}>
+              <option value="spinner">Spinner</option>
+              <option value="skeleton">Skeleton</option>
+              <option value="pulse">Pulse</option>
+              <option value="none">None</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Reduced motion behavior">
+          {(props) => (
+            <select {...props} className="input" value={value.reducedMotion} onChange={(e) => patch({ reducedMotion: e.target.value as MotionConfig["reducedMotion"] })}>
+              <option value="disable">Disable transitions</option>
+              <option value="fade-only">Fade only</option>
+              <option value="instant">Instant swap</option>
+            </select>
+          )}
+        </Field>
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-semibold">Transition properties</legend>
+        <div className="flex flex-wrap gap-3 text-sm">
+          {TRANSITION_PROPS.map((prop) => (
+            <label key={prop} className="flex items-center gap-1.5">
+              <input type="checkbox" className="size-4 shrink-0" checked={value.transitionProperties.includes(prop)} onChange={() => toggleProp(prop)} />
+              <span className="font-mono text-xs">{prop}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div>
+        <button type="button" className="btn btn-secondary text-xs" onClick={() => onChange(structuredClone(DEFAULT_MOTION))}>
+          Reset motion defaults
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function EmbedsPanel({
+  value,
+  isConfigured,
+  onChange,
+}: {
+  value: EmbedsConfig;
+  isConfigured: boolean;
+  onChange: (next: EmbedsConfig) => void;
+}) {
+  const [originDraft, setOriginDraft] = useState("");
+  const [originError, setOriginError] = useState<string>();
+  const [sandboxWarning, setSandboxWarning] = useState<string>();
+  const [fallbackDraft, setFallbackDraft] = useState<string | null>(null);
+
+  const patch = (partial: Partial<EmbedsConfig>) => onChange({ ...value, ...partial });
+
+  const toggleSandbox = (flag: EmbedsConfig["sandbox"][number]) => {
+    const has = value.sandbox.includes(flag);
+    if (!has) {
+      if (flag === "allow-same-origin" && value.sandbox.includes("allow-scripts")) {
+        setSandboxWarning("Cannot combine allow-scripts and allow-same-origin (sandbox escape risk).");
+        return;
+      }
+      if (flag === "allow-scripts" && value.sandbox.includes("allow-same-origin")) {
+        setSandboxWarning("Cannot combine allow-scripts and allow-same-origin (sandbox escape risk).");
+        return;
+      }
+    }
+    setSandboxWarning(undefined);
+    const next = has ? value.sandbox.filter((f) => f !== flag) : [...value.sandbox, flag];
+    patch({ sandbox: next });
+  };
+
+  const addOrigin = () => {
+    const clean = originDraft.trim().replace(/\/+$/, "").toLowerCase();
+    if (!HTTPS_ORIGIN_RE.test(clean)) {
+      setOriginError("Enter a strict https:// host origin without wildcards or paths (e.g. https://charts.example.com).");
+      return;
+    }
+    if (value.allowedOrigins.includes(clean)) {
+      setOriginError("Origin is already in the allowlist.");
+      return;
+    }
+    if (value.allowedOrigins.length >= 10) {
+      setOriginError("Maximum 10 allowed origins.");
+      return;
+    }
+    setOriginError(undefined);
+    setOriginDraft("");
+    patch({ allowedOrigins: [...value.allowedOrigins, clean] });
+  };
+
+  const removeOrigin = (origin: string) => {
+    patch({ allowedOrigins: value.allowedOrigins.filter((o) => o !== origin) });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Embedded Content Designer</h2>
+        <Badge tone={isConfigured ? "success" : "neutral"}>{isConfigured ? "Active" : "Defaults"}</Badge>
+      </div>
+      <p className="text-xs text-muted">Preview uses a deterministic simulation only — external URLs are never loaded in this editor.</p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Content type">
+          {(props) => (
+            <select {...props} className="input" value={value.contentType} onChange={(e) => patch({ contentType: e.target.value as EmbedsConfig["contentType"] })}>
+              <option value="iframe">Iframe</option>
+              <option value="video">Video</option>
+              <option value="dashboard">Dashboard</option>
+              <option value="map">Map</option>
+              <option value="widget">Widget</option>
+              <option value="document">Document</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Aspect ratio">
+          {(props) => (
+            <select {...props} className="input" value={value.aspectRatio} onChange={(e) => patch({ aspectRatio: e.target.value as EmbedsConfig["aspectRatio"] })}>
+              <option value="16:9">16:9</option>
+              <option value="4:3">4:3</option>
+              <option value="1:1">1:1</option>
+              <option value="auto">Auto</option>
+            </select>
+          )}
+        </Field>
+        <BoundedNumber label="Max width (px)" value={value.maxWidthPx} min={320} max={1600} step={20} onCommit={(maxWidthPx) => patch({ maxWidthPx })} />
+        <Field label="Loading behavior">
+          {(props) => (
+            <select {...props} className="input" value={value.loading} onChange={(e) => patch({ loading: e.target.value as EmbedsConfig["loading"] })}>
+              <option value="lazy">Lazy</option>
+              <option value="eager">Eager</option>
+            </select>
+          )}
+        </Field>
+      </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 shrink-0" checked={value.responsive} onChange={(e) => patch({ responsive: e.target.checked })} />
+        Responsive embed container
+      </label>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-semibold">Sandbox policy</legend>
+        {sandboxWarning && <Alert tone="warning">{sandboxWarning}</Alert>}
+        <div className="flex flex-wrap gap-3 text-sm">
+          {SANDBOX_FLAGS.map((flag) => (
+            <label key={flag} className="flex items-center gap-1.5">
+              <input type="checkbox" className="size-4 shrink-0" checked={value.sandbox.includes(flag)} onChange={() => toggleSandbox(flag)} />
+              <span className="font-mono text-xs">{flag}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1 basis-48">
+            <Field label="Add allowed origin (https://...)" error={originError}>
+              {(props) => (
+                <input
+                  {...props}
+                  className="input font-mono text-xs"
+                  placeholder="https://charts.example.com"
+                  value={originDraft}
+                  onChange={(e) => setOriginDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addOrigin();
+                    }
+                  }}
+                />
+              )}
+            </Field>
+          </div>
+          <button type="button" className="btn btn-secondary text-xs" onClick={addOrigin}>
+            Add origin
+          </button>
+        </div>
+        {value.allowedOrigins.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {value.allowedOrigins.map((origin) => (
+              <li key={origin} className="flex items-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-1 font-mono text-xs">
+                <span className="break-all">{origin}</span>
+                <button type="button" className="font-sans font-bold text-muted hover:text-danger" aria-label={`Remove ${origin}`} onClick={() => removeOrigin(origin)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <Field label="Fallback content" hint="Shown when embed fails or is blocked (1–200 characters).">
+        {(props) => (
+          <input
+            {...props}
+            className="input"
+            maxLength={200}
+            value={fallbackDraft ?? value.fallbackText}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setFallbackDraft(raw);
+              if (raw.trim().length >= 1 && raw.length <= 200) patch({ fallbackText: raw });
+            }}
+            onBlur={() => setFallbackDraft(null)}
+          />
+        )}
+      </Field>
+
+      <div>
+        <button type="button" className="btn btn-secondary text-xs" onClick={() => { setSandboxWarning(undefined); setOriginError(undefined); onChange(structuredClone(DEFAULT_EMBEDS)); }}>
+          Reset embeds defaults
         </button>
       </div>
     </div>
