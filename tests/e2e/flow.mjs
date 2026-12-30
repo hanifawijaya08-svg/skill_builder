@@ -321,13 +321,30 @@ try {
 
   // M4a: AI Provider Settings (/settings/ai) & AI Skill Generator (/skills/[id]/ai)
   await page.goto(`${BASE}/settings/ai`);
-  await page.getByRole("heading", { name: "Built-in Heuristic" }).waitFor();
-  await page.getByLabel("Default variants").selectOption("2");
+  await page.getByRole("heading", { name: "Built-in Heuristic", exact: true }).waitFor();
+  await page.getByRole("group", { name: "AI providers" }).getByRole("button", { name: /Google Gemini/i }).click();
+  await page.getByLabel("API key for Google Gemini").fill("AIzaSyTestKey1234567890");
+  await btn("Save Encrypted Key").click();
+  await page.getByText("AIza••••7890").first().waitFor();
+  const keyNotLeaked = !(await page.content()).includes("AIzaSyTestKey1234567890");
+  await btn("Remove Saved Key").click();
+  await page.getByText(/Removed saved API key/i).waitFor();
+
+  await page.getByRole("group", { name: "AI providers" }).getByRole("button", { name: /Built-in Heuristic/i }).click();
+  const rateInput = page.getByLabel("Max requests per hour");
+  await rateInput.fill("");
+  const rateCleared = (await rateInput.inputValue()) === "";
+  await rateInput.fill("45");
+  await page.getByLabel("Default variants").selectOption("3");
   await btn("Save AI Settings").click();
   await page.getByText("Saved AI provider settings.").waitFor();
-  check("AI provider settings load status cards and save", true);
+  await btn("Test Connection").click();
+  await page.getByText("Built-in Heuristic engine is ready.").waitFor();
+  check("AI provider settings vault, clearable rate input, card selection and test connection work", keyNotLeaked && rateCleared);
 
   await page.goto(`${BASE}/skills/${id}/ai`);
+  const syncedVariants = await page.getByLabel("Variants to generate").inputValue();
+  check("AI Studio syncs default variants from AI Settings", syncedVariants === "3", `variants=${syncedVariants}`);
   await btn("Dark Developer Console").click();
   await btn("Generate Proposals").click();
   await page.getByText("Proposals generated as pending review.").waitFor();

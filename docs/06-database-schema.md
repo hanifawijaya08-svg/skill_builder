@@ -120,3 +120,8 @@ Menambahkan tabel `ai_provider_settings` (preferensi non-secret) dan `ai_proposa
 - RLS diaktifkan **tanpa policy**, akses hanya untuk `service_role`.
 - API key **tidak** pernah disimpan di tabel ini (hanya di environment server).
 - Terverifikasi idempoten + isolasi RLS `anon` di PGlite (`tests/migration.test.ts`). Jalankan di SQL Editor Supabase live sebelum deploy M4 ke Vercel.
+
+## Migration 0004 (M4 AI Settings Upgrade — `supabase/migrations/0004_m4_ai_keys.sql`)
+Memperluas `check constraint` provider untuk menyertakan `'groq'` dan menambah tabel `ai_provider_keys` (`provider`, `encrypted_key`, `key_hint`, `updated_at`) untuk penyimpanan API key terenkripsi AES-256-GCM dari UI **AI Settings** (ADR-024):
+- RLS diaktifkan **tanpa policy**, akses hanya untuk `service_role`.
+- Jalankan di SQL Editor Supabase live sebelum mengaktifkan penyimpanan key UI di Vercel.

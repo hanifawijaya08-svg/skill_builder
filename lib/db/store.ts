@@ -9,7 +9,8 @@ export type Table =
   | "export_snapshots"
   | "skill_snapshots"
   | "ai_provider_settings"
-  | "ai_proposals";
+  | "ai_proposals"
+  | "ai_provider_keys";
 
 export interface Store {
   list<T>(table: Table, match?: Row): Promise<T[]>;

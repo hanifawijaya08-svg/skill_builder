@@ -25,6 +25,7 @@
 | ADR-021 | Adapter AI multi-penyedia server-only (`lib/ai/providers.ts`): `builtin` (heuristic deterministik tanpa API key), `gemini` (`GEMINI_API_KEY`), `openai` (`OPENAI_API_KEY`), dan `openrouter` (`OPENROUTER_API_KEY`); API key hanya di environment server, tidak pernah masuk DB/git/browser | Disetujui 31 Des 2026 |
 | ADR-022 | Migrasi `supabase/migrations/0003_m4_ai.sql` menambah tabel `ai_provider_settings` (non-secret) dan `ai_proposals` (riwayat generasi + status persetujuan), RLS aktif tanpa policy, grant `service_role`; menerapkan proposal wajib validasi schema + backup `pre-restore` otomatis tanpa menimpa `## Custom instructions` | Disetujui 31 Des 2026 |
 | ADR-023 | Referensi gambar AI (`FR-022`, `FR-086`) bersifat sementara (ephemeral): PNG/JPEG/WebP ≤ 2 MB dikirim via base64 JSON, divalidasi magic bytes & ukuran di server, tidak disimpan permanen ke disk/DB | Disetujui 31 Des 2026 |
+| ADR-024 | Upgrade AI Settings (`UI-25`): menambah provider `groq`, Custom Model ID, tombol `Test Connection`, header `x-goog-api-key` untuk Gemini, serta migrasi `0004_m4_ai_keys.sql` (`ai_provider_keys`, RLS tanpa policy) yang menyimpan API key opsional dari UI dalam bentuk terenkripsi AES-256-GCM (derived via HKDF dari `AI_ENCRYPTION_SECRET` atau `SUPABASE_SERVICE_ROLE_KEY`), hanya menampilkan `key_hint` masked | Disetujui 31 Des 2026 |
 
 ## Decision template
 - ID:

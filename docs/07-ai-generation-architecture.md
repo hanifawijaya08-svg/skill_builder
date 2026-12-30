@@ -7,10 +7,11 @@ AI hanya menghasilkan **proposal konfigurasi terstruktur** (`AiVariantPatch`) ya
 
 ## Provider adapters (`lib/ai/providers.ts`)
 - **`builtin` (Heuristic Assistant):** selalu tersedia tanpa API key; menghasilkan 1–3 varian deterministik yang lolos kontras WCAG 2.2 AA (`>= 4.5:1`).
-- **`gemini`:** membaca `GEMINI_API_KEY` dari environment server (`generativelanguage.googleapis.com`).
-- **`openai`:** membaca `OPENAI_API_KEY` dari environment server (`api.openai.com`).
-- **`openrouter`:** membaca `OPENROUTER_API_KEY` dari environment server (`openrouter.ai`).
-- Status ke UI hanya mengembalikan boolean `configured`; nilai key tidak pernah keluar dari server.
+- **`gemini`:** memakai `GEMINI_API_KEY` atau key terenkripsi AES-256-GCM di DB (`x-goog-api-key` header, bukan query string URL).
+- **`openai`:** memakai `OPENAI_API_KEY` atau key terenkripsi di DB (`api.openai.com`).
+- **`openrouter`:** memakai `OPENROUTER_API_KEY` atau key terenkripsi di DB (`openrouter.ai`).
+- **`groq`:** memakai `GROQ_API_KEY` atau key terenkripsi di DB (`api.groq.com/openai/v1`).
+- Status ke UI hanya mengembalikan boolean `configured`, `source` (`builtin | db | env | none`), dan `keyHint` masked; nilai plaintext atau ciphertext tidak pernah keluar dari server.
 
 ## Prompt templates and structured output
 Prompt sistem meminta provider eksternal mengembalikan JSON murni `{ "variants": [{ "name", "rationale", "patch": { designDna?, layout?, components?, responsive?, authUi?, motion? } }] }`.

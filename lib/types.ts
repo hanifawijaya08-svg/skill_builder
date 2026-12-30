@@ -163,7 +163,9 @@ export type ProjectDetail = {
 };
 export type DnaEntry = { id: string; builtin: boolean; version: number; description: string; tokens: DesignDna };
 
-export type AiProviderId = "builtin" | "gemini" | "openai" | "openrouter";
+export type AiProviderId = "builtin" | "gemini" | "openai" | "openrouter" | "groq";
+export type AiExternalProviderId = Exclude<AiProviderId, "builtin">;
+export type AiKeySource = "builtin" | "db" | "env" | "none";
 export type AiProposalMode = "generate" | "refine" | "image";
 export type AiProposalStatus = "pending" | "approved" | "rejected";
 
@@ -176,11 +178,20 @@ export type AiProviderSettingsRow = {
   updated_at?: string;
 };
 
+export type AiProviderKeyRow = {
+  provider: AiExternalProviderId;
+  encrypted_key: string;
+  key_hint: string;
+  updated_at?: string;
+};
+
 export type AiProviderStatus = {
   id: AiProviderId;
   label: string;
   envVar: string | null;
   configured: boolean;
+  source: AiKeySource;
+  keyHint: string | null;
   models: string[];
   description: string;
 };

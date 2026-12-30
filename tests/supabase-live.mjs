@@ -19,6 +19,7 @@ const TABLES = [
   "skill_snapshots",
   "ai_provider_settings",
   "ai_proposals",
+  "ai_provider_keys",
 ];
 const EXPECTED_PATHS = [
   "SKILL.md",
@@ -114,10 +115,11 @@ let importedProjectId = null;
 let createdDnaId = null;
 let ephemeralAdminId = null;
 let ephemeralOtherId = null;
+let createdTestAiKey = false;
 let cleanupFailed = false;
 
 try {
-  // 1. Service-role table reachability for all 8 tables
+  // 1. Service-role table reachability for all 11 tables
   for (const table of TABLES) {
     const { error } = await admin.from(table).select("*").limit(1);
     assert(`service_role select ${table}`, !error, error?.message ?? "reachable");
@@ -598,16 +600,80 @@ try {
     `status=${importRes.status}`,
   );
 
-  // 3d. M4 live API lifecycle (AI settings, generate proposal, apply with pre-restore, refine & reject)
+  // 3d. M4 live API lifecycle (AI settings, key vault, connection test, generate proposal, apply with pre-restore, refine & reject)
   const aiGetRes = await reqJson("/api/ai/settings");
   assert(
-    "GET /api/ai/settings returns 4 providers with builtin configured",
+    "GET /api/ai/settings returns 5 providers with builtin configured and groq listed",
     aiGetRes.status === 200 &&
       Array.isArray(aiGetRes.json?.providers) &&
-      aiGetRes.json.providers.length === 4 &&
-      aiGetRes.json.providers.some((p) => p.id === "builtin" && p.configured === true),
+      aiGetRes.json.providers.length === 5 &&
+      aiGetRes.json.providers.some((p) => p.id === "builtin" && p.configured === true) &&
+      aiGetRes.json.providers.some((p) => p.id === "groq"),
     `status=${aiGetRes.status}, providers=${aiGetRes.json?.providers?.length ?? 0}`,
   );
+
+  const aiTestRes = await reqJson("/api/ai/test", {
+    method: "POST",
+    body: { provider: "builtin", model: "heuristic-v1" },
+  });
+  assert(
+    "POST /api/ai/test verifies builtin provider connection",
+    aiTestRes.status === 200 && aiTestRes.json?.ok === true && aiTestRes.json?.provider === "builtin",
+    `status=${aiTestRes.status}, ok=${aiTestRes.json?.ok}`,
+  );
+
+  const syntheticGroqKey = "gsk_LiveSmokeTestKey1234567890";
+  const saveKeyRes = await reqJson("/api/ai/keys", {
+    method: "POST",
+    body: { provider: "groq", apiKey: syntheticGroqKey },
+  });
+  if (saveKeyRes.ok) createdTestAiKey = true;
+  const savedGroq = (saveKeyRes.json?.providers ?? []).find((p) => p.id === "groq");
+  assert(
+    "POST /api/ai/keys saves encrypted key and returns masked hint without leaking secret",
+    saveKeyRes.status === 200 &&
+      savedGroq?.configured === true &&
+      savedGroq?.source === "db" &&
+      savedGroq?.keyHint === "gsk_••••7890" &&
+      !saveKeyRes.text.includes(syntheticGroqKey) &&
+      !saveKeyRes.text.includes("v1:"),
+    `status=${saveKeyRes.status}, source=${savedGroq?.source}, hint=${savedGroq?.keyHint}`,
+  );
+
+  const { data: keyRow, error: keyRowErr } = await admin
+    .from("ai_provider_keys")
+    .select("provider, encrypted_key, key_hint")
+    .eq("provider", "groq")
+    .single();
+  assert(
+    "service_role verifies ai_provider_keys stores v1: ciphertext only",
+    !keyRowErr &&
+      typeof keyRow?.encrypted_key === "string" &&
+      keyRow.encrypted_key.startsWith("v1:") &&
+      !keyRow.encrypted_key.includes(syntheticGroqKey) &&
+      keyRow.key_hint === "gsk_••••7890",
+    keyRowErr?.message ?? `prefix=${keyRow?.encrypted_key?.slice(0, 3)}, hint=${keyRow?.key_hint}`,
+  );
+
+  const { data: anonKeyRows, error: anonKeyErr } = await anon.from("ai_provider_keys").select("*").limit(5);
+  const anonKeyCount = Array.isArray(anonKeyRows) ? anonKeyRows.length : 0;
+  assert(
+    "anon RLS blocks reading populated ai_provider_keys row",
+    Boolean(anonKeyErr) || anonKeyCount === 0,
+    anonKeyErr ? `blocked (${anonKeyErr.code || anonKeyErr.message})` : `rows=${anonKeyCount}`,
+  );
+
+  const delKeyRes = await reqJson("/api/ai/keys", {
+    method: "DELETE",
+    body: { provider: "groq" },
+  });
+  const deletedGroq = (delKeyRes.json?.providers ?? []).find((p) => p.id === "groq");
+  assert(
+    "DELETE /api/ai/keys removes saved DB key",
+    delKeyRes.status === 200 && deletedGroq?.source !== "db",
+    `status=${delKeyRes.status}, source=${deletedGroq?.source}`,
+  );
+  if (delKeyRes.ok && deletedGroq?.source !== "db") createdTestAiKey = false;
 
   const aiPatchRes = await reqJson("/api/ai/settings", {
     method: "PATCH",
@@ -750,6 +816,17 @@ try {
     Boolean(anonAiPropInsert.error),
     anonAiPropInsert.error ? `rejected (${anonAiPropInsert.error.code || anonAiPropInsert.error.message})` : "ALLOWED (FAIL)",
   );
+
+  const anonAiKeyInsert = await anon.from("ai_provider_keys").insert({
+    provider: "groq",
+    encrypted_key: "v1:anon",
+    key_hint: "anon",
+  });
+  assert(
+    "anon RLS insert rejected on ai_provider_keys",
+    Boolean(anonAiKeyInsert.error),
+    anonAiKeyInsert.error ? `rejected (${anonAiKeyInsert.error.code || anonAiKeyInsert.error.message})` : "ALLOWED (FAIL)",
+  );
 } catch (err) {
   failed = true;
   console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
@@ -795,6 +872,14 @@ try {
     const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
     if (!ok) cleanupFailed = true;
     record("cleanup test design_dna row (and cascade)", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
+  }
+
+  if (createdTestAiKey) {
+    const { error: delErr } = await admin.from("ai_provider_keys").delete().eq("provider", "groq");
+    const { data: left, error: chkErr } = await admin.from("ai_provider_keys").select("provider").eq("provider", "groq");
+    const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
+    if (!ok) cleanupFailed = true;
+    record("cleanup test ai_provider_keys row", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
   }
 
   if (ephemeralAdminId) {

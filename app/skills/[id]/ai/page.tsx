@@ -67,7 +67,7 @@ export default function AiStudioPage() {
   const [prompt, setPrompt] = useState("");
   const [refineText, setRefineText] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [variantCount, setVariantCount] = useState<number>(2);
+  const [variantCountDraft, setVariantCountDraft] = useState<number | null>(null);
   const [imageData, setImageData] = useState<{ base64: string; mime: string; name: string; dominantHex?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "danger"; text: string }>();
@@ -86,6 +86,7 @@ export default function AiStudioPage() {
   const project = detail.project;
   const proposals = propsLoad.data.proposals;
   const activeSettings = settingsLoad.data.settings;
+  const variantCount = variantCountDraft ?? activeSettings.default_variants;
   const activeProposal =
     (selectedId ? proposals.find((p) => p.id === selectedId) : undefined) ??
     proposals.find((p) => p.status === "pending") ??
@@ -236,7 +237,7 @@ export default function AiStudioPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Variants to generate">
             {(props) => (
-              <select {...props} className="input" value={variantCount} onChange={(e) => setVariantCount(Number(e.target.value))}>
+              <select {...props} className="input" value={variantCount} onChange={(e) => setVariantCountDraft(Number(e.target.value))}>
                 <option value={1}>1 variant</option>
                 <option value={2}>2 variants</option>
                 <option value={3}>3 variants</option>

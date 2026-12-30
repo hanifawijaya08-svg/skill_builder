@@ -1,5 +1,6 @@
+import { decryptApiKey, encryptApiKey, maskApiKey } from "./ai/crypto";
 import { mergeVariantPatch } from "./ai/merge";
-import { generateAiVariants, listProviderStatuses, PROVIDER_CATALOG, validateImageReference } from "./ai/providers";
+import { generateAiVariants, listProviderStatuses, PROVIDER_CATALOG, testProviderConnection, validateImageReference } from "./ai/providers";
 import { PACKAGE_PATHS } from "./constants";
 import { DuplicateError, type Store } from "./db/store";
 import { ApiError } from "./errors";
@@ -11,9 +12,11 @@ import { defaultRules } from "./rules";
 import { configErrors } from "./schema";
 import { SKILL_TEMPLATES } from "./templates";
 import type {
+  AiExternalProviderId,
   AiProposalMode,
   AiProposalRow,
   AiProviderId,
+  AiProviderKeyRow,
   AiProviderSettingsRow,
   AuthUiConfig,
   ComponentsConfig,
@@ -524,6 +527,7 @@ export function makeService(store: Store) {
 
     async getAiSettings() {
       const [rowSettings] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const rawKeys = await store.list<AiProviderKeyRow>("ai_provider_keys");
       const settings: AiProviderSettingsRow = rowSettings ?? {
         id: "default",
         active_provider: "builtin",
@@ -531,7 +535,13 @@ export function makeService(store: Store) {
         default_variants: 2,
         max_requests_per_hour: 30,
       };
-      return { settings, providers: listProviderStatuses() };
+      return {
+        settings,
+        providers: listProviderStatuses(
+          process.env,
+          rawKeys.map((k) => ({ provider: k.provider, key_hint: k.key_hint })),
+        ),
+      };
     },
 
     async updateAiSettings(input: Record<string, unknown>) {
@@ -560,7 +570,93 @@ export function makeService(store: Store) {
         max_requests_per_hour: maxPerHour,
       };
       await store.upsert("ai_provider_settings", settings, ["id"]);
-      return { settings, providers: listProviderStatuses() };
+      const rawKeys = await store.list<AiProviderKeyRow>("ai_provider_keys");
+      return {
+        settings,
+        providers: listProviderStatuses(
+          process.env,
+          rawKeys.map((k) => ({ provider: k.provider, key_hint: k.key_hint })),
+        ),
+      };
+    },
+
+    async saveAiProviderKey(providerRaw: unknown, rawKey: unknown) {
+      const external = new Set<string>(["gemini", "openai", "openrouter", "groq"]);
+      if (typeof providerRaw !== "string" || !external.has(providerRaw)) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Choose an external AI provider (gemini, openai, openrouter, or groq).");
+      }
+      const clean = typeof rawKey === "string" ? rawKey.trim() : "";
+      if (clean.length < 8 || clean.length > 512) {
+        throw new ApiError(400, "VALIDATION_FAILED", "API key must be between 8 and 512 characters.");
+      }
+      const provider = providerRaw as AiExternalProviderId;
+      await store.upsert(
+        "ai_provider_keys",
+        { provider, encrypted_key: encryptApiKey(clean), key_hint: maskApiKey(clean) },
+        ["provider"],
+      );
+      const [rowSettings] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const rawKeys = await store.list<AiProviderKeyRow>("ai_provider_keys");
+      const settings: AiProviderSettingsRow = rowSettings ?? {
+        id: "default",
+        active_provider: "builtin",
+        model: "heuristic-v1",
+        default_variants: 2,
+        max_requests_per_hour: 30,
+      };
+      return {
+        settings,
+        providers: listProviderStatuses(
+          process.env,
+          rawKeys.map((k) => ({ provider: k.provider, key_hint: k.key_hint })),
+        ),
+      };
+    },
+
+    async deleteAiProviderKey(providerRaw: unknown) {
+      const external = new Set<string>(["gemini", "openai", "openrouter", "groq"]);
+      if (typeof providerRaw !== "string" || !external.has(providerRaw)) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Choose a valid external AI provider.");
+      }
+      await store.remove("ai_provider_keys", { provider: providerRaw });
+      const [rowSettings] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const rawKeys = await store.list<AiProviderKeyRow>("ai_provider_keys");
+      const settings: AiProviderSettingsRow = rowSettings ?? {
+        id: "default",
+        active_provider: "builtin",
+        model: "heuristic-v1",
+        default_variants: 2,
+        max_requests_per_hour: 30,
+      };
+      return {
+        settings,
+        providers: listProviderStatuses(
+          process.env,
+          rawKeys.map((k) => ({ provider: k.provider, key_hint: k.key_hint })),
+        ),
+      };
+    },
+
+    async testAiProvider(input: Record<string, unknown>) {
+      const [rowSettings] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const fallbackProvider = rowSettings?.active_provider ?? "builtin";
+      const providerRaw = typeof input.provider === "string" ? input.provider : fallbackProvider;
+      const provider = providerRaw in PROVIDER_CATALOG ? (providerRaw as AiProviderId) : null;
+      if (!provider) throw new ApiError(400, "VALIDATION_FAILED", "Select a valid AI provider.");
+
+      const model =
+        typeof input.model === "string" && input.model.trim()
+          ? input.model.trim().slice(0, 80)
+          : rowSettings && rowSettings.active_provider === provider
+            ? rowSettings.model
+            : PROVIDER_CATALOG[provider].models[0];
+
+      let apiKeyOverride: string | undefined;
+      if (provider !== "builtin") {
+        const [storedKey] = await store.list<AiProviderKeyRow>("ai_provider_keys", { provider });
+        if (storedKey) apiKeyOverride = decryptApiKey(storedKey.encrypted_key);
+      }
+      return testProviderConnection({ provider, model, apiKeyOverride });
     },
 
     async listAiProposals(projectId: string) {
@@ -599,6 +695,12 @@ export function makeService(store: Store) {
       const image = hasImage ? validateImageReference(input.imageBase64, input.imageMime, input.dominantHex) : undefined;
       const mode: AiProposalMode = input.mode === "refine" ? "refine" : image ? "image" : "generate";
 
+      let apiKeyOverride: string | undefined;
+      if (settings.active_provider !== "builtin") {
+        const [storedKey] = await store.list<AiProviderKeyRow>("ai_provider_keys", { provider: settings.active_provider });
+        if (storedKey) apiKeyOverride = decryptApiKey(storedKey.encrypted_key);
+      }
+
       const variants = await generateAiVariants({
         provider: settings.active_provider,
         model: settings.model,
@@ -606,6 +708,7 @@ export function makeService(store: Store) {
         currentConfig: current.config,
         variantCount,
         image,
+        apiKeyOverride,
       });
 
       for (const [idx, variant] of variants.entries()) {

@@ -5,21 +5,23 @@
 **Route:** `/settings/ai`
 
 ## Goal
-Mengatur penyedia AI aktif (`builtin`, `gemini`, `openai`, `openrouter`), model default, jumlah varian (`1–3`), dan batas request per jam (`1–500`) tanpa pernah menyimpan API key di database atau browser.
+Mengatur penyedia AI aktif (`builtin`, `gemini`, `openai`, `openrouter`, `groq`), model preset atau **Custom model ID**, jumlah varian default (tersinkron ke `/skills/[id]/ai`), batas request per jam (`1–500`), **`Test Connection`**, dan pengelolaan API key opsional yang dienkripsi **AES-256-GCM** di server sebelum disimpan ke `ai_provider_keys` (`ADR-024`).
 
 ## Entry points and navigation
 - Tautan **AI Settings** di navigasi utama (`components/shell.tsx`).
 
 ## Layout and components
-- Kartu status 4 penyedia AI (`Configured` / `Not configured`) beserta nama environment variable server (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`).
-- Form pengaturan non-secret (`active_provider`, `model`, `default_variants`, `max_requests_per_hour`) tersimpan ke `ai_provider_settings`.
+- 5 kartu provider yang **dapat diklik** (`Active`, `Saved key`, `Server env`, `Ready`, `Not configured`, plus `keyHint` masked).
+- Form pengaturan aktif (`active_provider`, `model` + `Custom model ID`, `default_variants`, `max_requests_per_hour` dengan draft state agar mudah dihapus/diketik ulang) beserta tombol `Save AI Settings`, `Test Connection`, dan `Reset Defaults`.
+- Kartu **API Key Vault** (saat provider non-builtin dipilih) untuk menyimpan atau menghapus key terenkripsi (`POST/DELETE /api/ai/keys`).
 
 ## User interactions and states
-- Memilih penyedia otomatis menyinkronkan opsi model yang sesuai; perubahan tersimpan via `PATCH /api/ai/settings` dengan feedback `Saved`.
+- Peringatan tampil jelas bila provider aktif belum memiliki API key, lengkap dengan pintasan beralih ke `Built-in Heuristic`.
+- `Test Connection` memanggil endpoint auth/metadata zero-token dan menampilkan status + latensi (`ms`).
 
 ## Validation, errors and accessibility
-- API key tidak pernah ditampilkan atau dikirim ke client; seluruh input berlabel dan responsif di `320px`.
+- Key plaintext atau ciphertext tidak pernah dikembalikan ke browser; seluruh input berlabel dan responsif di `320px`.
 
 ## Related FR / UX / test cases
-- FR-131, NFR-009, ADR-021, ADR-022.
-- Test: `tests/m4a.test.ts`, `tests/e2e/flow.mjs`.
+- FR-131, NFR-009, ADR-021, ADR-022, ADR-024.
+- Test: `tests/ai-settings.test.ts`, `tests/m4a.test.ts`, `tests/e2e/flow.mjs`.

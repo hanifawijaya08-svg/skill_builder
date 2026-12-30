@@ -1,9 +1,10 @@
 import { ApiError } from "../errors";
-import type { AiImageMeta, AiProviderId, AiProviderStatus, AiVariant, SkillConfig } from "../types";
+import type { AiImageMeta, AiKeySource, AiProviderId, AiProviderKeyRow, AiProviderStatus, AiVariant, SkillConfig } from "../types";
 import { generateHeuristicVariants } from "./heuristic";
 
 export const MAX_AI_IMAGE_BYTES = 2 * 1024 * 1024;
 const AI_TIMEOUT_MS = 25_000;
+const TEST_TIMEOUT_MS = 10_000;
 
 export const PROVIDER_CATALOG: Record<AiProviderId, { label: string; envVar: string | null; models: string[]; description: string }> = {
   builtin: {
@@ -15,28 +16,56 @@ export const PROVIDER_CATALOG: Record<AiProviderId, { label: string; envVar: str
   gemini: {
     label: "Google Gemini",
     envVar: "GEMINI_API_KEY",
-    models: ["gemini-2.5-flash", "gemini-2.5-pro"],
-    description: "Uses Google Gemini REST API with server-only GEMINI_API_KEY.",
+    models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+    description: "Uses Google Gemini REST API via x-goog-api-key header.",
   },
   openai: {
     label: "OpenAI",
     envVar: "OPENAI_API_KEY",
-    models: ["gpt-4.1-mini", "gpt-4o-mini"],
-    description: "Uses OpenAI Chat Completions REST API with server-only OPENAI_API_KEY.",
+    models: ["gpt-4.1-mini", "gpt-4o-mini", "gpt-4.1"],
+    description: "Uses OpenAI Chat Completions REST API.",
   },
   openrouter: {
     label: "OpenRouter",
     envVar: "OPENROUTER_API_KEY",
     models: ["google/gemini-2.5-flash", "openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet"],
-    description: "Uses OpenRouter REST API with server-only OPENROUTER_API_KEY.",
+    description: "Multi-model gateway via OpenRouter REST API.",
+  },
+  groq: {
+    label: "Groq",
+    envVar: "GROQ_API_KEY",
+    models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+    description: "Fast OpenAI-compatible inference via Groq REST API.",
   },
 };
 
-export function listProviderStatuses(env: Record<string, string | undefined> = process.env): AiProviderStatus[] {
+export function listProviderStatuses(
+  env: Record<string, string | undefined> = process.env,
+  dbKeys: Pick<AiProviderKeyRow, "provider" | "key_hint">[] = [],
+): AiProviderStatus[] {
+  const byProvider = new Map(dbKeys.map((k) => [k.provider, k.key_hint]));
   return (Object.keys(PROVIDER_CATALOG) as AiProviderId[]).map((id) => {
     const info = PROVIDER_CATALOG[id];
-    const configured = info.envVar === null ? true : Boolean(env[info.envVar]?.trim());
-    return { id, label: info.label, envVar: info.envVar, configured, models: info.models, description: info.description };
+    let source: AiKeySource = "none";
+    let keyHint: string | null = null;
+    if (id === "builtin") {
+      source = "builtin";
+    } else if (byProvider.has(id)) {
+      source = "db";
+      keyHint = byProvider.get(id) ?? null;
+    } else if (info.envVar && env[info.envVar]?.trim()) {
+      source = "env";
+    }
+    return {
+      id,
+      label: info.label,
+      envVar: info.envVar,
+      configured: source !== "none",
+      source,
+      keyHint,
+      models: info.models,
+      description: info.description,
+    };
   });
 }
 
@@ -130,6 +159,7 @@ export async function generateAiVariants({
   currentConfig,
   variantCount,
   image,
+  apiKeyOverride,
   env = process.env,
 }: {
   provider: AiProviderId;
@@ -138,6 +168,7 @@ export async function generateAiVariants({
   currentConfig: SkillConfig;
   variantCount: number;
   image?: { meta: AiImageMeta; base64: string };
+  apiKeyOverride?: string;
   env?: Record<string, string | undefined>;
 }): Promise<AiVariant[]> {
   if (provider === "builtin") {
@@ -145,9 +176,9 @@ export async function generateAiVariants({
   }
 
   const info = PROVIDER_CATALOG[provider];
-  const apiKey = info.envVar ? env[info.envVar]?.trim() : "";
+  const apiKey = apiKeyOverride?.trim() || (info.envVar ? env[info.envVar]?.trim() : "") || "";
   if (!apiKey) {
-    throw new ApiError(503, "AI_NOT_CONFIGURED", `${info.label} is not configured on the server. Set ${info.envVar} or switch to Built-in Heuristic in AI Settings.`);
+    throw new ApiError(503, "AI_NOT_CONFIGURED", `${info.label} has no API key configured. Save a key in AI Settings, set ${info.envVar}, or switch to Built-in Heuristic.`);
   }
 
   const system = buildSystemPrompt(currentConfig, variantCount);
@@ -156,10 +187,10 @@ export async function generateAiVariants({
     const parts: unknown[] = [{ text: `${system}\n\nUser request:\n${prompt}` }];
     if (image) parts.push({ inline_data: { mime_type: image.meta.mime, data: image.base64 } });
     const data = await fetchJsonWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
       },
     );
@@ -167,16 +198,23 @@ export async function generateAiVariants({
     return parseJsonResponse(text);
   }
 
-  const endpoint = provider === "openai" ? "https://api.openai.com/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+  const endpoint =
+    provider === "openai"
+      ? "https://api.openai.com/v1/chat/completions"
+      : provider === "groq"
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://openrouter.ai/api/v1/chat/completions";
   const userContent = image
     ? [
         { type: "text", text: prompt },
         { type: "image_url", image_url: { url: `data:${image.meta.mime};base64,${image.base64}` } },
       ]
     : prompt;
+  const headers: Record<string, string> = { "content-type": "application/json", authorization: `Bearer ${apiKey}` };
+  if (provider === "openrouter") headers["x-title"] = "Frontend Skill Builder";
   const data = await fetchJsonWithTimeout(endpoint, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+    headers,
     body: JSON.stringify({
       model,
       response_format: { type: "json_object" },
@@ -188,4 +226,58 @@ export async function generateAiVariants({
   });
   const text = (data as { choices?: { message?: { content?: string } }[] })?.choices?.[0]?.message?.content ?? "";
   return parseJsonResponse(text);
+}
+
+export async function testProviderConnection({
+  provider,
+  model,
+  apiKeyOverride,
+  env = process.env,
+}: {
+  provider: AiProviderId;
+  model: string;
+  apiKeyOverride?: string;
+  env?: Record<string, string | undefined>;
+}): Promise<{ ok: boolean; provider: AiProviderId; model: string; latencyMs: number; message: string }> {
+  const started = Date.now();
+  if (provider === "builtin") {
+    return { ok: true, provider, model, latencyMs: Date.now() - started, message: "Built-in Heuristic engine is ready." };
+  }
+
+  const info = PROVIDER_CATALOG[provider];
+  const apiKey = apiKeyOverride?.trim() || (info.envVar ? env[info.envVar]?.trim() : "") || "";
+  if (!apiKey) {
+    return { ok: false, provider, model, latencyMs: Date.now() - started, message: `No API key configured for ${info.label}.` };
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEST_TIMEOUT_MS);
+  try {
+    let url: string;
+    const headers: Record<string, string> = {};
+    if (provider === "gemini") {
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
+      headers["x-goog-api-key"] = apiKey;
+    } else if (provider === "openai") {
+      url = `https://api.openai.com/v1/models/${encodeURIComponent(model)}`;
+      headers.authorization = `Bearer ${apiKey}`;
+    } else if (provider === "groq") {
+      url = `https://api.groq.com/openai/v1/models/${encodeURIComponent(model)}`;
+      headers.authorization = `Bearer ${apiKey}`;
+    } else {
+      url = "https://openrouter.ai/api/v1/auth/key";
+      headers.authorization = `Bearer ${apiKey}`;
+      headers["x-title"] = "Frontend Skill Builder";
+    }
+    const res = await fetch(url, { method: "GET", headers, signal: ctrl.signal });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) {
+      return { ok: false, provider, model, latencyMs, message: `${info.label} returned HTTP ${res.status}. Verify the API key and model ID.` };
+    }
+    return { ok: true, provider, model, latencyMs, message: `Connected to ${info.label} (${model}) in ${latencyMs}ms.` };
+  } catch {
+    return { ok: false, provider, model, latencyMs: Date.now() - started, message: `Could not reach ${info.label}. Check network connectivity.` };
+  } finally {
+    clearTimeout(timer);
+  }
 }
