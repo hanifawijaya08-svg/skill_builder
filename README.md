@@ -14,13 +14,30 @@ Data tersimpan di `.data/db.json`.
 1. Buat proyek Supabase (mulai dari proyek uji).
 2. Di SQL Editor, tempel isi `supabase/migrations/0001_init.sql`, lalu Run.
 3. Di Table Editor, pastikan ketujuh tabel berstatus RLS aktif.
-4. Isi `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di `.env.local`; hapus `DATA_BACKEND`.
-5. `npm run dev`
+4. Di Authentication → Users, buat 1 akun admin dengan email Anda (matikan pendaftaran publik di Authentication → Providers → Email / Sign ups jika tidak dipakai).
+5. Isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, dan `ALLOWED_ADMIN_EMAIL` di `.env.local`; hapus `DATA_BACKEND`.
+6. `npm run dev`, buka http://127.0.0.1:3000 (akan diarahkan ke `/login`).
+
+## Proteksi Akses & Deploy ke Vercel (GitHub)
+- Saat berjalan dengan Supabase atau di Vercel (`VERCEL=1`), proteksi akses **selalu aktif dan fail-closed** lewat:
+  - `proxy.ts` (Next.js 16): memeriksa cookie `HttpOnly` dan mengarahkan halaman ke `/login` atau menolak `/api/*` dengan `401`/`403`/`503`.
+  - `lib/http.ts`: verifikasi ulang sesi di setiap handler API (`route()`) ditambah cek `Origin` same-origin dan `Content-Type: application/json`.
+  - Hanya email yang persis cocok dengan `ALLOWED_ADMIN_EMAIL` yang boleh masuk; user Supabase lain otomatis ditolak (`403`).
+- Tidak ada key Supabase yang dikirim ke browser (tidak memakai `NEXT_PUBLIC_`).
+- Langkah deploy:
+  1. Push repo ke GitHub (pastikan `.env.local` tidak ikut ter-commit).
+  2. Import repo di Vercel (Framework Preset: Next.js).
+  3. Di Vercel → Project Settings → Environment Variables (Production & Preview), isi:
+     - `SUPABASE_URL`
+     - `SUPABASE_SERVICE_ROLE_KEY`
+     - `SUPABASE_ANON_KEY`
+     - `ALLOWED_ADMIN_EMAIL`
+  4. Pastikan `DATA_BACKEND` **tidak** diisi di Vercel (kalaupun terisi, `VERCEL=1` tetap memaksa auth aktif).
+  5. Deploy, lalu verifikasi: akses `/` tanpa login diarahkan ke `/login`, `GET /api/skills` mengembalikan `401`, login dengan email allowlist berhasil, dan sign out menghapus sesi.
 
 ## Keamanan: baca sebelum deploy
-M1 **tidak punya login**. Siapa pun yang bisa membuka aplikasi bisa membaca dan mengubah semua data.
-`dev` dan `start` hanya menerima koneksi dari komputer ini (127.0.0.1). Pasang perlindungan akses sebelum dipublikasikan.
-Service role key hanya untuk server; jangan diberi awalan `NEXT_PUBLIC_` dan jangan di-commit.
+- Jangan pernah memberi awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, atau `ALLOWED_ADMIN_EMAIL`, dan jangan commit `.env.local`.
+- Di mode lokal (`DATA_BACKEND=local`), auth dimatikan agar uji cepat & E2E lokal berjalan; server `dev`/`start` tetap bind ke `127.0.0.1`.
 
 ## Dokumentasi & contoh skill
 - PRD dan spesifikasi lengkap ada di `docs/MASTER-PRD.md` serta `schema/skill-config.schema.json`.

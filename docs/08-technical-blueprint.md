@@ -52,4 +52,4 @@ Log error server tanpa isi instruksi; CI menjalankan lint, type check, unit, int
 Semua skenario [Acceptance & Testing](09-acceptance-testing.md) lulus.
 
 ## Open questions
-- Platform deploy dan cara melindungi akses tanpa login.
+- **Terjawab (30 Des 2026):** Platform deploy **Vercel (via GitHub)** dengan proteksi akses **Supabase Auth single-user email allowlist** (`proxy.ts` + guard ganda di `lib/http.ts`, cookie `HttpOnly`/`SameSite=Lax`/`Secure`, fail-closed di Vercel & production tanpa `ALLOWED_ADMIN_EMAIL`). Lihat ADR-013.

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -39,14 +39,45 @@ function assert(name, condition, extra = "") {
   if (!condition) throw new Error(`Check failed: ${name}${extra ? ` (${extra})` : ""}`);
 }
 
-async function reqJson(urlPath, { method = "GET", body } = {}) {
+const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
+const anonKey = process.env.SUPABASE_ANON_KEY?.trim() ?? "";
+const allowedEmail = process.env.ALLOWED_ADMIN_EMAIL?.trim() ?? "";
+const testAdminEmail = process.env.TEST_ADMIN_EMAIL?.trim() ?? "";
+const testAdminPassword = process.env.TEST_ADMIN_PASSWORD ?? "";
+
+let cookieHeader = "";
+
+function storeSetCookies(res) {
+  const raw = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  if (!raw.length) return;
+  const jar = new Map();
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx > 0) jar.set(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+  }
+  for (const line of raw) {
+    const pair = line.split(";")[0];
+    const idx = pair.indexOf("=");
+    if (idx <= 0) continue;
+    const k = pair.slice(0, idx).trim();
+    const v = pair.slice(idx + 1).trim();
+    if (!v || /max-age=0/i.test(line)) jar.delete(k);
+    else jar.set(k, v);
+  }
+  cookieHeader = [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+async function reqJson(urlPath, { method = "GET", body, auth = true } = {}) {
   const headers = {};
-  const init = { method, headers };
+  if (auth && cookieHeader) headers.cookie = cookieHeader;
+  const init = { method, headers, redirect: "manual" };
   if (method !== "GET") {
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body ?? {});
   }
   const res = await fetch(`${BASE}${urlPath}`, init);
+  storeSetCookies(res);
   const text = await res.text();
   let json = null;
   try {
@@ -54,16 +85,13 @@ async function reqJson(urlPath, { method = "GET", body } = {}) {
   } catch {
     json = null;
   }
-  return { status: res.status, ok: res.ok, json, text };
+  return { status: res.status, ok: res.ok, json, text, headers: res.headers };
 }
-
-const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
-const anonKey = process.env.SUPABASE_ANON_KEY?.trim() ?? "";
 
 assert("env: SUPABASE_URL is set", supabaseUrl.length > 0);
 assert("env: SUPABASE_SERVICE_ROLE_KEY is set", serviceKey.length > 0);
 assert("env: SUPABASE_ANON_KEY is set", anonKey.length > 0);
+assert("env: ALLOWED_ADMIN_EMAIL is set", allowedEmail.length > 0);
 
 const clientOpts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(supabaseUrl, serviceKey, clientOpts);
@@ -78,6 +106,8 @@ delete childEnv.DATA_BACKEND;
 let server = null;
 let createdProjectId = null;
 let createdDnaId = null;
+let ephemeralAdminId = null;
+let ephemeralOtherId = null;
 let cleanupFailed = false;
 
 try {
@@ -85,6 +115,49 @@ try {
   for (const table of TABLES) {
     const { error } = await admin.from(table).select("*").limit(1);
     assert(`service_role select ${table}`, !error, error?.message ?? "reachable");
+  }
+
+  const stamp = Date.now();
+  let activeAdminEmail = "";
+  let activeAdminPassword = "";
+  let otherEmail = "";
+  let otherPassword = "";
+
+  if (testAdminEmail && testAdminPassword) {
+    activeAdminEmail = testAdminEmail;
+    activeAdminPassword = testAdminPassword;
+    childEnv.ALLOWED_ADMIN_EMAIL = allowedEmail;
+  } else {
+    activeAdminEmail = `fsb-live-admin-${stamp}@example.com`;
+    activeAdminPassword = randomBytes(24).toString("base64url");
+    otherEmail = `fsb-live-other-${stamp}@example.com`;
+    otherPassword = randomBytes(24).toString("base64url");
+
+    const { data: adminCreated, error: adminCreateErr } = await admin.auth.admin.createUser({
+      email: activeAdminEmail,
+      password: activeAdminPassword,
+      email_confirm: true,
+    });
+    assert(
+      "create ephemeral allowlisted Supabase Auth user",
+      !adminCreateErr && Boolean(adminCreated?.user?.id),
+      adminCreateErr?.message ?? "created",
+    );
+    ephemeralAdminId = adminCreated.user.id;
+
+    const { data: otherCreated, error: otherCreateErr } = await admin.auth.admin.createUser({
+      email: otherEmail,
+      password: otherPassword,
+      email_confirm: true,
+    });
+    assert(
+      "create ephemeral non-allowlisted Supabase Auth user",
+      !otherCreateErr && Boolean(otherCreated?.user?.id),
+      otherCreateErr?.message ?? "created",
+    );
+    ephemeralOtherId = otherCreated.user.id;
+
+    childEnv.ALLOWED_ADMIN_EMAIL = activeAdminEmail;
   }
 
   // 2. Start Next.js production server against Supabase
@@ -96,7 +169,7 @@ try {
   let ready = false;
   for (let i = 0; i < 60; i++) {
     try {
-      const res = await fetch(`${BASE}/api/skills`);
+      const res = await fetch(`${BASE}/api/auth/session`);
       if (res.ok) {
         ready = true;
         break;
@@ -108,10 +181,78 @@ try {
   }
   assert("Next.js server ready on port 3101", ready, ready ? BASE : "timeout 60s");
 
-  // 3. Full M1 API lifecycle against live Supabase
-  const stamp = Date.now();
+  // 2b. Verify unauthenticated access is fail-closed
+  const unauthApi = await reqJson("/api/skills", { auth: false });
+  assert(
+    "unauthenticated GET /api/skills blocked (401)",
+    unauthApi.status === 401,
+    `status=${unauthApi.status}, code=${unauthApi.json?.error?.code}`,
+  );
+  const unauthPost = await reqJson("/api/skills", { method: "POST", body: { displayName: "Blocked" }, auth: false });
+  assert(
+    "unauthenticated POST /api/skills blocked (401)",
+    unauthPost.status === 401,
+    `status=${unauthPost.status}, code=${unauthPost.json?.error?.code}`,
+  );
+  const unauthPage = await fetch(`${BASE}/dashboard`, { redirect: "manual" });
+  const redirectLoc = unauthPage.headers.get("location") ?? "";
+  assert(
+    "unauthenticated GET /dashboard redirects to /login",
+    unauthPage.status >= 300 && unauthPage.status < 400 && redirectLoc.includes("/login"),
+    `status=${unauthPage.status}, location=${redirectLoc}`,
+  );
+
+  // 3. Full Supabase Auth + M1 API lifecycle against live Supabase
   const slug = `live-smoke-${stamp}`;
   const dnaName = `Live Smoke DNA ${stamp}`;
+
+  const wrongPwRes = await reqJson("/api/auth/login", {
+    method: "POST",
+    body: { email: activeAdminEmail, password: "wrong-password-check" },
+    auth: false,
+  });
+  assert(
+    "POST /api/auth/login rejects wrong password (401 INVALID_CREDENTIALS)",
+    wrongPwRes.status === 401 && wrongPwRes.json?.error?.code === "INVALID_CREDENTIALS" && !cookieHeader,
+    `status=${wrongPwRes.status}, code=${wrongPwRes.json?.error?.code}`,
+  );
+
+  if (otherEmail && otherPassword) {
+    const otherLoginRes = await reqJson("/api/auth/login", {
+      method: "POST",
+      body: { email: otherEmail, password: otherPassword },
+      auth: false,
+    });
+    assert(
+      "POST /api/auth/login rejects non-allowlisted user (403 FORBIDDEN)",
+      otherLoginRes.status === 403 && otherLoginRes.json?.error?.code === "FORBIDDEN" && !cookieHeader,
+      `status=${otherLoginRes.status}, code=${otherLoginRes.json?.error?.code}`,
+    );
+  }
+
+  const loginRes = await reqJson("/api/auth/login", {
+    method: "POST",
+    body: { email: activeAdminEmail, password: activeAdminPassword },
+    auth: false,
+  });
+  const loginSetCookies = typeof loginRes.headers.getSetCookie === "function" ? loginRes.headers.getSetCookie() : [];
+  const hasAccessHttpOnly = loginSetCookies.some((c) => c.startsWith("fsb_access=") && /httponly/i.test(c));
+  const hasRefreshHttpOnly = loginSetCookies.some((c) => c.startsWith("fsb_refresh=") && /httponly/i.test(c));
+  assert(
+    "POST /api/auth/login signs in allowlisted admin with HttpOnly cookies",
+    loginRes.status === 200 && hasAccessHttpOnly && hasRefreshHttpOnly && Boolean(cookieHeader),
+    `status=${loginRes.status}, accessHttpOnly=${hasAccessHttpOnly}, refreshHttpOnly=${hasRefreshHttpOnly}`,
+  );
+
+  const sessionRes = await reqJson("/api/auth/session");
+  assert(
+    "GET /api/auth/session confirms active allowlisted session",
+    sessionRes.status === 200 &&
+      sessionRes.json?.authEnabled === true &&
+      sessionRes.json?.authenticated === true &&
+      sessionRes.json?.email === activeAdminEmail.toLowerCase(),
+    `status=${sessionRes.status}, authenticated=${sessionRes.json?.authenticated}`,
+  );
 
   const dnaListRes = await reqJson("/api/design-dna");
   assert("GET /api/design-dna returns built-in presets", dnaListRes.status === 200 && Array.isArray(dnaListRes.json?.entries) && dnaListRes.json.entries.length >= 1, `status=${dnaListRes.status}, count=${dnaListRes.json?.entries?.length ?? 0}`);
@@ -214,7 +355,7 @@ try {
     `status=${exportRes.status}, bytes=${snapshot?.zip_bytes}`,
   );
 
-  const dlRes = await fetch(`${BASE}/api/exports/${snapshot.id}/download`);
+  const dlRes = await fetch(`${BASE}/api/exports/${snapshot.id}/download`, { headers: { cookie: cookieHeader } });
   const dlBuf = Buffer.from(await dlRes.arrayBuffer());
   const dlSha = createHash("sha256").update(dlBuf).digest("hex");
   const unzipped = unzipSync(new Uint8Array(dlBuf));
@@ -229,6 +370,20 @@ try {
       EXPECTED_PATHS.every((p) => zipPaths.includes(p)) &&
       zipSkillMd.includes("Live Supabase custom note."),
     `status=${dlRes.status}, shaMatch=${dlSha === snapshot.zip_sha256}, files=${zipPaths.length}`,
+  );
+
+  const logoutRes = await reqJson("/api/auth/logout", { method: "POST", body: {} });
+  assert(
+    "POST /api/auth/logout clears session cookies",
+    logoutRes.status === 200 && !cookieHeader,
+    `status=${logoutRes.status}, cookieCleared=${!cookieHeader}`,
+  );
+
+  const afterLogoutRes = await reqJson("/api/skills");
+  assert(
+    "GET /api/skills blocked after logout (401 UNAUTHORIZED)",
+    afterLogoutRes.status === 401 && afterLogoutRes.json?.error?.code === "UNAUTHORIZED",
+    `status=${afterLogoutRes.status}, code=${afterLogoutRes.json?.error?.code}`,
   );
 
   // 4. Live RLS verification with anon key BEFORE cleanup (test rows exist)
@@ -285,6 +440,20 @@ try {
     const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
     if (!ok) cleanupFailed = true;
     record("cleanup test design_dna row (and cascade)", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
+  }
+
+  if (ephemeralAdminId) {
+    const { error: delErr } = await admin.auth.admin.deleteUser(ephemeralAdminId);
+    const ok = !delErr;
+    if (!ok) cleanupFailed = true;
+    record("cleanup ephemeral allowlisted auth user", ok, delErr?.message ?? "deleted");
+  }
+
+  if (ephemeralOtherId) {
+    const { error: delErr } = await admin.auth.admin.deleteUser(ephemeralOtherId);
+    const ok = !delErr;
+    if (!ok) cleanupFailed = true;
+    record("cleanup ephemeral non-allowlisted auth user", ok, delErr?.message ?? "deleted");
   }
 }
 

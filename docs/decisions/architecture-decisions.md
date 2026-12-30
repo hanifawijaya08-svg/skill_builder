@@ -14,6 +14,7 @@
 | ADR-010 | M1 satu pengguna tanpa login; akses database hanya dari server | Disetujui 28 Des 2026 |
 | ADR-011 | UI-05 digabung ke UI-03; alur pembuatan lima langkah | Disetujui 28 Des 2026 |
 | ADR-012 | Error validasi hanya selesai dengan memperbaiki isi lalu validasi ulang; tidak ada penandaan manual "resolved" | Disetujui 28 Des 2026 |
+| ADR-013 | Deploy M1 ke Vercel (via GitHub) dengan proteksi akses single-user Supabase Auth (server-side only, cookie HttpOnly, allowlist `ALLOWED_ADMIN_EMAIL`, fail-closed di Vercel/production; nonaktif hanya pada mode demo `DATA_BACKEND=local` non-Vercel) | Disetujui 30 Des 2026 |
 
 ## Decision template
 - ID:
