@@ -66,7 +66,7 @@ export default function Dashboard() {
               <li><strong>Frontend Skill Builder</strong>: available (Guided mode)</li>
               <li><strong>Visual builder</strong>: available (M2 — Layout, Components, Responsive, Auth UI &amp; Live Preview)</li>
               <li><strong>Advanced builder (M3)</strong>: available — Motion, Embeds, Templates &amp; Safe Import</li>
-              <li className="text-muted">AI-assisted builder: planned (M4)</li>
+              <li><strong>AI-assisted builder (M4)</strong>: available — Prompt &amp; Image Proposals, Diff Review &amp; Refinement Chat</li>
               <li className="text-muted">Testing and Documentation builders: roadmap</li>
             </ul>
           </section>

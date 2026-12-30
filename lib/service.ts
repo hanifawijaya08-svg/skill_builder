@@ -1,3 +1,5 @@
+import { mergeVariantPatch } from "./ai/merge";
+import { generateAiVariants, listProviderStatuses, PROVIDER_CATALOG, validateImageReference } from "./ai/providers";
 import { PACKAGE_PATHS } from "./constants";
 import { DuplicateError, type Store } from "./db/store";
 import { ApiError } from "./errors";
@@ -9,6 +11,10 @@ import { defaultRules } from "./rules";
 import { configErrors } from "./schema";
 import { SKILL_TEMPLATES } from "./templates";
 import type {
+  AiProposalMode,
+  AiProposalRow,
+  AiProviderId,
+  AiProviderSettingsRow,
   AuthUiConfig,
   ComponentsConfig,
   DesignDna,
@@ -187,7 +193,7 @@ export function makeService(store: Store) {
         tags: input.tags ?? [],
         version: input.version ?? "1.0.0",
         targetAgent: "antigravity",
-        builderMode: input.builderMode === "visual" ? "visual" : "guided",
+        builderMode: input.builderMode === "visual" || input.builderMode === "ai" ? input.builderMode : "guided",
         startMode: input.startMode ?? "blank",
       };
       const designDna = input.dnaId ? await snapshotOf(input.dnaId) : await snapshotOf(DEFAULT_DNA.id);
@@ -514,6 +520,154 @@ export function makeService(store: Store) {
       }
       await store.insert("design_dna_versions", { dna_id: dnaId, version, tokens: clean });
       return (await listDna()).find((d) => d.id === dnaId)!;
+    },
+
+    async getAiSettings() {
+      const [rowSettings] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const settings: AiProviderSettingsRow = rowSettings ?? {
+        id: "default",
+        active_provider: "builtin",
+        model: "heuristic-v1",
+        default_variants: 2,
+        max_requests_per_hour: 30,
+      };
+      return { settings, providers: listProviderStatuses() };
+    },
+
+    async updateAiSettings(input: Record<string, unknown>) {
+      const providerRaw = input.active_provider;
+      const provider = typeof providerRaw === "string" && providerRaw in PROVIDER_CATALOG ? (providerRaw as AiProviderId) : null;
+      if (!provider) throw new ApiError(400, "VALIDATION_FAILED", "Select a valid AI provider.");
+
+      const allowedModels = PROVIDER_CATALOG[provider].models;
+      const model = typeof input.model === "string" && input.model.trim() ? input.model.trim() : allowedModels[0];
+      if (model.length > 80) throw new ApiError(400, "VALIDATION_FAILED", "Model name is too long.");
+
+      const defaultVariants = Number(input.default_variants ?? 2);
+      if (!Number.isInteger(defaultVariants) || defaultVariants < 1 || defaultVariants > 3) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Default variants must be between 1 and 3.");
+      }
+      const maxPerHour = Number(input.max_requests_per_hour ?? 30);
+      if (!Number.isInteger(maxPerHour) || maxPerHour < 1 || maxPerHour > 500) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Max requests per hour must be between 1 and 500.");
+      }
+
+      const settings: AiProviderSettingsRow = {
+        id: "default",
+        active_provider: provider,
+        model,
+        default_variants: defaultVariants,
+        max_requests_per_hour: maxPerHour,
+      };
+      await store.upsert("ai_provider_settings", settings, ["id"]);
+      return { settings, providers: listProviderStatuses() };
+    },
+
+    async listAiProposals(projectId: string) {
+      await row(projectId);
+      const all = await store.list<AiProposalRow>("ai_proposals", { project_id: projectId });
+      return all.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+
+    async generateAiProposal(projectId: string, input: Record<string, unknown>) {
+      const current = await detail(projectId);
+      const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
+      if (!prompt || prompt.length > 2000) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Enter a prompt between 1 and 2,000 characters.");
+      }
+
+      const [stored] = await store.list<AiProviderSettingsRow>("ai_provider_settings", { id: "default" });
+      const settings: AiProviderSettingsRow = stored ?? {
+        id: "default",
+        active_provider: "builtin",
+        model: "heuristic-v1",
+        default_variants: 2,
+        max_requests_per_hour: 30,
+      };
+
+      const oneHourAgo = Date.now() - 60 * 60 * 1000;
+      const recent = (await store.list<AiProposalRow>("ai_proposals", { project_id: projectId })).filter(
+        (p) => new Date(p.created_at).getTime() >= oneHourAgo,
+      );
+      if (recent.length >= settings.max_requests_per_hour) {
+        throw new ApiError(429, "RATE_LIMITED", `Rate limit reached (${settings.max_requests_per_hour} AI requests per hour).`);
+      }
+
+      const rawCount = Number(input.variantCount ?? settings.default_variants);
+      const variantCount = Number.isInteger(rawCount) ? Math.min(3, Math.max(1, rawCount)) : settings.default_variants;
+      const hasImage = Boolean(input.imageBase64);
+      const image = hasImage ? validateImageReference(input.imageBase64, input.imageMime, input.dominantHex) : undefined;
+      const mode: AiProposalMode = input.mode === "refine" ? "refine" : image ? "image" : "generate";
+
+      const variants = await generateAiVariants({
+        provider: settings.active_provider,
+        model: settings.model,
+        prompt,
+        currentConfig: current.config,
+        variantCount,
+        image,
+      });
+
+      for (const [idx, variant] of variants.entries()) {
+        const merged = mergeVariantPatch(current.config, variant.patch);
+        const errs = configErrors(merged, { draft: true });
+        if (errs.length) {
+          throw new ApiError(502, "AI_INVALID_OUTPUT", `AI variant ${idx + 1} failed schema validation (${errs[0].path}: ${errs[0].message}).`);
+        }
+      }
+
+      return store.insert<AiProposalRow>("ai_proposals", {
+        project_id: projectId,
+        mode,
+        provider: settings.active_provider,
+        model: settings.model,
+        prompt,
+        image_meta: image ? image.meta : null,
+        variants,
+        status: "pending",
+        applied_variant_index: null,
+      });
+    },
+
+    async applyAiProposal(projectId: string, proposalId: string, variantIndex: number, expectedRevision: number) {
+      const current = await detail(projectId);
+      if (current.project.revision !== expectedRevision) await bump(projectId, expectedRevision);
+      const [proposal] = UUID.test(proposalId)
+        ? await store.list<AiProposalRow>("ai_proposals", { id: proposalId, project_id: projectId })
+        : [];
+      if (!proposal) throw new ApiError(404, "NOT_FOUND", "AI proposal not found.");
+      if (proposal.status !== "pending") throw new ApiError(409, "ALREADY_RESOLVED", "This proposal has already been resolved.");
+      if (!Number.isInteger(variantIndex) || variantIndex < 0 || variantIndex >= proposal.variants.length) {
+        throw new ApiError(400, "VALIDATION_FAILED", "Choose a valid proposal variant.");
+      }
+
+      const nextConfig = mergeVariantPatch(current.config, proposal.variants[variantIndex].patch);
+      assertConfig(nextConfig, true);
+
+      await store.insert("skill_snapshots", {
+        project_id: projectId,
+        revision: current.project.revision,
+        version: current.project.version,
+        label: `Pre-AI apply backup (rev ${current.project.revision})`.slice(0, 120),
+        source: "pre-restore",
+        config: structuredClone(current.config),
+        files: snapshotFilesOf(current.files),
+      });
+
+      await bump(projectId, expectedRevision, columns(nextConfig.project));
+      await store.upsert("skill_configs", { project_id: projectId, schema_version: "1", config: nextConfig }, ["project_id"]);
+      await store.update("ai_proposals", { id: proposalId, project_id: projectId }, { status: "approved", applied_variant_index: variantIndex });
+      return detail(projectId);
+    },
+
+    async rejectAiProposal(projectId: string, proposalId: string) {
+      await row(projectId);
+      const [proposal] = UUID.test(proposalId)
+        ? await store.list<AiProposalRow>("ai_proposals", { id: proposalId, project_id: projectId })
+        : [];
+      if (!proposal) throw new ApiError(404, "NOT_FOUND", "AI proposal not found.");
+      const [updated] = await store.update<AiProposalRow>("ai_proposals", { id: proposalId, project_id: projectId }, { status: "rejected" });
+      return updated ?? { ...proposal, status: "rejected" };
     },
 
     snapshotOf,

@@ -9,7 +9,7 @@ export function supabaseStore(url: string, serviceKey: string, options: Supabase
     return data as T;
   };
   const now = () => new Date().toISOString();
-  const HAS_UPDATED_AT: Table[] = ["skill_projects", "skill_configs", "instruction_files"];
+  const HAS_UPDATED_AT: Table[] = ["skill_projects", "skill_configs", "instruction_files", "ai_provider_settings"];
 
   return {
     async list<T>(t: Table, match: Row = {}) {

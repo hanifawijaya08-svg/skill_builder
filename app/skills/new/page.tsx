@@ -18,14 +18,14 @@ function Choice({ name, checked, disabled, onChange, title, note }: { name: stri
 export default function CreateSkill() {
   const router = useRouter();
   const [startMode, setStartMode] = useState<"blank" | "preset">("blank");
-  const [builderMode, setBuilderMode] = useState<"guided" | "visual">("guided");
+  const [builderMode, setBuilderMode] = useState<"guided" | "visual" | "ai">("guided");
   const [displayName, setName] = useState("");
 
   useEffect(() => {
     const saved = JSON.parse(sessionStorage.getItem(NEW_SKILL_KEY) ?? "null");
     if (saved) {
       setStartMode(saved.startMode ?? "blank");
-      setBuilderMode(saved.builderMode === "visual" ? "visual" : "guided");
+      setBuilderMode(saved.builderMode === "visual" || saved.builderMode === "ai" ? saved.builderMode : "guided");
       setName(saved.displayName ?? "");
     }
   }, []);
@@ -60,8 +60,8 @@ export default function CreateSkill() {
       <fieldset className="grid gap-3 md:grid-cols-3">
         <legend className="mb-2 font-semibold">Builder mode</legend>
         <Choice name="mode" checked={builderMode === "guided"} onChange={() => setBuilderMode("guided")} title="Guided" note="Step by step" />
-        <Choice name="mode" checked={builderMode === "visual"} onChange={() => setBuilderMode("visual")} title="Visual" note="Live Preview workspace (M2a)" />
-        <Choice name="mode" checked={false} disabled title="AI-Assisted" note="Planned (M4)" />
+        <Choice name="mode" checked={builderMode === "visual"} onChange={() => setBuilderMode("visual")} title="Visual" note="Live Preview workspace (M2–M3)" />
+        <Choice name="mode" checked={builderMode === "ai"} onChange={() => setBuilderMode("ai")} title="AI-Assisted" note="Prompt & image proposals with diff review (M4)" />
       </fieldset>
       <div className="card flex flex-col gap-4">
         <p className="text-sm"><strong>Target agent:</strong> Google Antigravity <Badge tone="warning">Runtime not yet verified</Badge></p>

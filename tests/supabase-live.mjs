@@ -17,6 +17,8 @@ const TABLES = [
   "validation_reports",
   "export_snapshots",
   "skill_snapshots",
+  "ai_provider_settings",
+  "ai_proposals",
 ];
 const EXPECTED_PATHS = [
   "SKILL.md",
@@ -596,6 +598,70 @@ try {
     `status=${importRes.status}`,
   );
 
+  // 3d. M4 live API lifecycle (AI settings, generate proposal, apply with pre-restore, refine & reject)
+  const aiGetRes = await reqJson("/api/ai/settings");
+  assert(
+    "GET /api/ai/settings returns 4 providers with builtin configured",
+    aiGetRes.status === 200 &&
+      Array.isArray(aiGetRes.json?.providers) &&
+      aiGetRes.json.providers.length === 4 &&
+      aiGetRes.json.providers.some((p) => p.id === "builtin" && p.configured === true),
+    `status=${aiGetRes.status}, providers=${aiGetRes.json?.providers?.length ?? 0}`,
+  );
+
+  const aiPatchRes = await reqJson("/api/ai/settings", {
+    method: "PATCH",
+    body: { active_provider: "builtin", model: "heuristic-v1", default_variants: 2, max_requests_per_hour: 30 },
+  });
+  assert(
+    "PATCH /api/ai/settings persists builtin provider settings",
+    aiPatchRes.status === 200 && aiPatchRes.json?.settings?.active_provider === "builtin",
+    `status=${aiPatchRes.status}`,
+  );
+
+  const aiGenRes = await reqJson(`/api/skills/${createdProjectId}/ai/proposals`, {
+    method: "POST",
+    body: { prompt: "Dark developer console with green accents and snappy motion", mode: "generate", variantCount: 2 },
+  });
+  const aiPropId = aiGenRes.json?.id ?? null;
+  assert(
+    "POST /api/skills/:id/ai/proposals creates pending proposal",
+    aiGenRes.status === 200 && Boolean(aiPropId) && aiGenRes.json?.status === "pending" && aiGenRes.json?.variants?.length === 2,
+    `status=${aiGenRes.status}, variants=${aiGenRes.json?.variants?.length ?? 0}`,
+  );
+
+  const aiListRes = await reqJson(`/api/skills/${createdProjectId}/ai/proposals`);
+  assert(
+    "GET /api/skills/:id/ai/proposals lists created proposal",
+    aiListRes.status === 200 && (aiListRes.json?.proposals ?? []).some((p) => p.id === aiPropId),
+    `status=${aiListRes.status}, count=${aiListRes.json?.proposals?.length ?? 0}`,
+  );
+
+  const aiApplyRes = await reqJson(`/api/skills/${createdProjectId}/ai/proposals/${aiPropId}/apply`, {
+    method: "POST",
+    body: { variantIndex: 0, expectedRevision: 8 },
+  });
+  assert(
+    "POST /api/skills/:id/ai/proposals/:propId/apply applies variant (rev 9)",
+    aiApplyRes.status === 200 && aiApplyRes.json?.project?.revision === 9 && aiApplyRes.json?.project?.status === "draft",
+    `status=${aiApplyRes.status}, rev=${aiApplyRes.json?.project?.revision}`,
+  );
+
+  const aiRefineRes = await reqJson(`/api/skills/${createdProjectId}/ai/proposals`, {
+    method: "POST",
+    body: { prompt: "Warm editorial blog with comfortable spacing", mode: "refine", variantCount: 1 },
+  });
+  const refinePropId = aiRefineRes.json?.id ?? null;
+  const aiRejectRes = await reqJson(`/api/skills/${createdProjectId}/ai/proposals/${refinePropId}/reject`, {
+    method: "POST",
+    body: {},
+  });
+  assert(
+    "M4 refine proposal creates pending turn and rejects cleanly",
+    aiRefineRes.status === 200 && aiRefineRes.json?.mode === "refine" && aiRejectRes.status === 200 && aiRejectRes.json?.status === "rejected",
+    `refine=${aiRefineRes.status}, reject=${aiRejectRes.status}`,
+  );
+
   const logoutRes = await reqJson("/api/auth/logout", { method: "POST", body: {} });
   assert(
     "POST /api/auth/logout clears session cookies",
@@ -657,6 +723,32 @@ try {
     "anon RLS insert rejected on skill_snapshots",
     Boolean(anonSnapInsert.error),
     anonSnapInsert.error ? `rejected (${anonSnapInsert.error.code || anonSnapInsert.error.message})` : "ALLOWED (FAIL)",
+  );
+
+  const anonAiSettingsInsert = await anon.from("ai_provider_settings").insert({
+    id: "default",
+    active_provider: "builtin",
+    model: "heuristic-v1",
+  });
+  assert(
+    "anon RLS insert rejected on ai_provider_settings",
+    Boolean(anonAiSettingsInsert.error),
+    anonAiSettingsInsert.error ? `rejected (${anonAiSettingsInsert.error.code || anonAiSettingsInsert.error.message})` : "ALLOWED (FAIL)",
+  );
+
+  const anonAiPropInsert = await anon.from("ai_proposals").insert({
+    project_id: createdProjectId,
+    mode: "generate",
+    provider: "builtin",
+    model: "heuristic-v1",
+    prompt: "Anon AI test",
+    variants: [],
+    status: "pending",
+  });
+  assert(
+    "anon RLS insert rejected on ai_proposals",
+    Boolean(anonAiPropInsert.error),
+    anonAiPropInsert.error ? `rejected (${anonAiPropInsert.error.code || anonAiPropInsert.error.message})` : "ALLOWED (FAIL)",
   );
 } catch (err) {
   failed = true;

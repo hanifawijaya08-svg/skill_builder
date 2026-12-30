@@ -19,7 +19,7 @@
         "tags": { "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32 } },
         "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "default": "1.0.0" },
         "targetAgent": { "const": "antigravity" },
-        "builderMode": { "enum": ["guided", "visual"] },
+        "builderMode": { "enum": ["guided", "visual", "ai"] },
         "startMode": { "enum": ["blank", "preset"] }
       }
     },

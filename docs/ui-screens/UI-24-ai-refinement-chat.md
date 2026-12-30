@@ -1,25 +1,22 @@
 # UI-24: AI Refinement Chat
 
-**Milestone:** M4  
-**Status:** TEMPLATE — specification pending v1.3
+**Milestone:** M4 (M4b)  
+**Status:** Diimplementasikan (31 Des 2026) — terintegrasi di `/skills/[id]/ai`
 
 ## Goal
-_TBD_
+Memungkinkan pengguna menyempurnakan konfigurasi secara iteratif melalui instruksi tindak lanjut (mis. *"buat lebih gelap dan kontras tinggi"*) yang menghasilkan proposal baru berstatus `pending`.
 
 ## Entry points and navigation
-_TBD_
+- Panel **Refinement Chat** di `/skills/[id]/ai`.
 
 ## Layout and components
-_TBD_
+- Riwayat percakapan singkat yang diturunkan dari `ai_proposals`, input pesan tindak lanjut, dan tombol **Refine**.
 
 ## User interactions and states
-_TBD_
+- Setiap pesan memanggil `POST /api/skills/[id]/ai/proposals` dengan `mode: "refine"` dan tidak mengubah proyek sebelum disetujui.
 
 ## Validation, errors and accessibility
-_TBD_
+- Menghormati `max_requests_per_hour` (`429 RATE_LIMITED`); fokus keyboard dan label aksesibel.
 
 ## Related FR / UX / test cases
-_TBD_
-
-## Google Stitch prompt
-_TBD_
+- FR-088, FR-089, FR-090, ADR-021, ADR-022.

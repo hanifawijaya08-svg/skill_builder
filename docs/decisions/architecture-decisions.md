@@ -22,6 +22,9 @@
 | ADR-018 | M3 memperluas canonical schema secara backward-compatible dengan objek opsional `motion` (`FSB-06`) dan `embeds` (`FSB-08`), memperkaya `references/components.md` sambil tetap menjaga 4 file inti paket (tanpa migrasi DB baru) | Disetujui 31 Des 2026 |
 | ADR-019 | Security-first Embeds & Import: preview embed memakai simulasi deterministik (tanpa `<iframe>` eksternal), `embeds.allowedOrigins` wajib `https://` strict host tanpa wildcard, `embeds.sandbox` melarang kombinasi `allow-scripts` + `allow-same-origin`; Import `UI-21` (M3b) mendukung `SKILL.md` dan `.zip` (≤2 MB) dengan allowlist path dan mempertahankan `## Custom instructions` | Disetujui 31 Des 2026 |
 | ADR-020 | Template Library (`UI-20`, M3b) menyediakan curated built-in skill templates langsung di aplikasi tanpa tabel database baru | Disetujui 31 Des 2026 |
+| ADR-021 | Adapter AI multi-penyedia server-only (`lib/ai/providers.ts`): `builtin` (heuristic deterministik tanpa API key), `gemini` (`GEMINI_API_KEY`), `openai` (`OPENAI_API_KEY`), dan `openrouter` (`OPENROUTER_API_KEY`); API key hanya di environment server, tidak pernah masuk DB/git/browser | Disetujui 31 Des 2026 |
+| ADR-022 | Migrasi `supabase/migrations/0003_m4_ai.sql` menambah tabel `ai_provider_settings` (non-secret) dan `ai_proposals` (riwayat generasi + status persetujuan), RLS aktif tanpa policy, grant `service_role`; menerapkan proposal wajib validasi schema + backup `pre-restore` otomatis tanpa menimpa `## Custom instructions` | Disetujui 31 Des 2026 |
+| ADR-023 | Referensi gambar AI (`FR-022`, `FR-086`) bersifat sementara (ephemeral): PNG/JPEG/WebP ≤ 2 MB dikirim via base64 JSON, divalidasi magic bytes & ukuran di server, tidak disimpan permanen ke disk/DB | Disetujui 31 Des 2026 |
 
 ## Decision template
 - ID:

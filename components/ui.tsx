@@ -15,6 +15,9 @@ export function Stepper({ step, skillId }: { step: number; skillId?: string }) {
             <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/visual`}>
               Visual Studio
             </Link>
+            <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/ai`}>
+              AI Studio
+            </Link>
             <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/versions`}>
               Versions
             </Link>

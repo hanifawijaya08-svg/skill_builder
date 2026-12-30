@@ -88,7 +88,7 @@ export type ProjectMeta = {
   tags?: string[];
   version: string;
   targetAgent: "antigravity";
-  builderMode: "guided" | "visual";
+  builderMode: "guided" | "visual" | "ai";
   startMode: "blank" | "preset";
 };
 export type SkillConfig = {
@@ -162,3 +162,60 @@ export type ProjectDetail = {
   lastExport: Omit<ExportRow, "files"> | null;
 };
 export type DnaEntry = { id: string; builtin: boolean; version: number; description: string; tokens: DesignDna };
+
+export type AiProviderId = "builtin" | "gemini" | "openai" | "openrouter";
+export type AiProposalMode = "generate" | "refine" | "image";
+export type AiProposalStatus = "pending" | "approved" | "rejected";
+
+export type AiProviderSettingsRow = {
+  id: "default";
+  active_provider: AiProviderId;
+  model: string;
+  default_variants: number;
+  max_requests_per_hour: number;
+  updated_at?: string;
+};
+
+export type AiProviderStatus = {
+  id: AiProviderId;
+  label: string;
+  envVar: string | null;
+  configured: boolean;
+  models: string[];
+  description: string;
+};
+
+export type AiVariantPatch = {
+  designDna?: Partial<DesignDna>;
+  layout?: Partial<LayoutConfig>;
+  components?: Partial<ComponentsConfig>;
+  responsive?: Partial<ResponsiveConfig>;
+  authUi?: Partial<AuthUiConfig>;
+  motion?: Partial<MotionConfig>;
+};
+
+export type AiVariant = {
+  name: string;
+  rationale: string;
+  patch: AiVariantPatch;
+};
+
+export type AiImageMeta = {
+  mime: "image/png" | "image/jpeg" | "image/webp";
+  bytes: number;
+  dominantHex?: string;
+};
+
+export type AiProposalRow = {
+  id: string;
+  project_id: string;
+  mode: AiProposalMode;
+  provider: AiProviderId;
+  model: string;
+  prompt: string;
+  image_meta: AiImageMeta | null;
+  variants: AiVariant[];
+  status: AiProposalStatus;
+  applied_variant_index: number | null;
+  created_at: string;
+};

@@ -114,3 +114,9 @@ Menambahkan tabel `skill_snapshots` untuk Version History & Restore (UI-17, FR-0
 - Index: `skill_snapshots_project_idx (project_id, created_at desc)`.
 - RLS diaktifkan **tanpa policy**, akses hanya untuk `service_role`.
 - Dijalankan dan terverifikasi idempoten + isolasi RLS `anon` pada PostgreSQL via PGlite (`tests/migration.test.ts`). Perlu dijalankan di SQL Editor Supabase live sebelum deploy M2a ke Vercel.
+
+## Migration 0003 (M4a — `supabase/migrations/0003_m4_ai.sql`)
+Menambahkan tabel `ai_provider_settings` (preferensi non-secret) dan `ai_proposals` (riwayat generasi & status approval `pending | approved | rejected`, FK `project_id on delete cascade`) (UI-22–25, FR-089–090, FR-131, ADR-022):
+- RLS diaktifkan **tanpa policy**, akses hanya untuk `service_role`.
+- API key **tidak** pernah disimpan di tabel ini (hanya di environment server).
+- Terverifikasi idempoten + isolasi RLS `anon` di PGlite (`tests/migration.test.ts`). Jalankan di SQL Editor Supabase live sebelum deploy M4 ke Vercel.

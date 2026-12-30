@@ -15,7 +15,7 @@ export default function NewDetails() {
   const router = useRouter();
   const [value, setValue] = useState<Metadata>(empty);
   const [startMode, setStartMode] = useState("blank");
-  const [builderMode, setBuilderMode] = useState<"guided" | "visual">("guided");
+  const [builderMode, setBuilderMode] = useState<"guided" | "visual" | "ai">("guided");
   const [tagText, setTagText] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -28,7 +28,7 @@ export default function NewDetails() {
     const { startMode: mode, builderMode: bMode, tagText: tags, slugTouched: touched, ...rest } = saved;
     const merged = { ...empty, ...rest };
     if (!touched) merged.slug = slugify(merged.displayName);
-    setValue(merged); setStartMode(mode ?? "blank"); setBuilderMode(bMode === "visual" ? "visual" : "guided"); setTagText(tags ?? ""); setSlugTouched(!!touched); setReady(true);
+    setValue(merged); setStartMode(mode ?? "blank"); setBuilderMode(bMode === "visual" || bMode === "ai" ? bMode : "guided"); setTagText(tags ?? ""); setSlugTouched(!!touched); setReady(true);
   }, []);
   useEffect(() => {
     if (ready) sessionStorage.setItem(KEY, JSON.stringify({ ...value, startMode, builderMode, tagText, slugTouched }));
@@ -54,7 +54,8 @@ export default function NewDetails() {
       const d = await api<ProjectDetail>("/api/skills", "POST", { ...value, startMode, builderMode });
       sessionStorage.removeItem(KEY);
       setReady(false);
-      router.replace(`/skills/${d.project.id}/${stay ? "details" : builderMode === "visual" ? "visual" : "design"}`);
+      const nextStep = stay ? "details" : builderMode === "ai" ? "ai" : builderMode === "visual" ? "visual" : "design";
+      router.replace(`/skills/${d.project.id}/${nextStep}`);
     } catch (e) {
       const err = e as RequestError;
       setFailure(err.message);

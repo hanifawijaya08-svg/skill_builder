@@ -319,12 +319,37 @@ try {
   const importedText = await page.getByLabel("Edit SKILL.md").inputValue();
   check("import skill parses frontmatter and preserves custom instructions", importedText.includes("Always verify focus order."));
 
+  // M4a: AI Provider Settings (/settings/ai) & AI Skill Generator (/skills/[id]/ai)
+  await page.goto(`${BASE}/settings/ai`);
+  await page.getByRole("heading", { name: "Built-in Heuristic" }).waitFor();
+  await page.getByLabel("Default variants").selectOption("2");
+  await btn("Save AI Settings").click();
+  await page.getByText("Saved AI provider settings.").waitFor();
+  check("AI provider settings load status cards and save", true);
+
+  await page.goto(`${BASE}/skills/${id}/ai`);
+  await btn("Dark Developer Console").click();
+  await btn("Generate Proposals").click();
+  await page.getByText("Proposals generated as pending review.").waitFor();
+  await page.getByRole("region", { name: "AI change review" }).waitFor();
+  await btn("Approve & Apply").click();
+  await page.getByText(/Proposal applied with an automatic Pre-restore backup/i).waitFor();
+  check("AI change review diffs, previews and applies proposal with Pre-restore backup", true);
+
+  await page.getByLabel("Refine current skill").fill("Use warm editorial serif typography with comfortable spacing");
+  await btn("Send Refinement").click();
+  await page.getByText(/Refinement proposal created/i).waitFor();
+  await page.getByRole("button", { name: "Reject Proposal", exact: true }).waitFor();
+  await btn("Reject Proposal").click();
+  await page.getByText(/Proposal rejected/i).waitFor();
+  check("AI refinement chat creates pending proposal and supports reject", true);
+
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
   const traversal = await page.request.put(`${BASE}/api/skills/${id}/files/..%2F..%2Fpackage.json`, { data: { content: "x", expectedRevision: 1 } });
   check("cross-site, non-JSON and traversal writes refused", cross.status() === 403 && plain.status() === 415 && traversal.status() >= 400, `${cross.status()} ${plain.status()} ${traversal.status()}`);
 
-  const paths = ["/dashboard", "/skills", "/templates", "/skills/import", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
+  const paths = ["/dashboard", "/skills", "/templates", "/skills/import", "/settings/ai", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "ai", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
   const overflow = [];
   for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
