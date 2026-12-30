@@ -6,7 +6,26 @@ import { DEFAULT_TAIL, generateHeads, splitFile } from "./generator";
 import { BUILTIN_DNA, DEFAULT_DNA } from "./presets";
 import { defaultRules } from "./rules";
 import { configErrors } from "./schema";
-import type { DesignDna, DnaEntry, ExportRow, FileMap, FileRow, ProjectDetail, ProjectMeta, ProjectRow, Report, Rules, SkillConfig } from "./types";
+import type {
+  AuthUiConfig,
+  ComponentsConfig,
+  DesignDna,
+  DnaEntry,
+  ExportRow,
+  FileMap,
+  FileRow,
+  LayoutConfig,
+  ProjectDetail,
+  ProjectMeta,
+  ProjectRow,
+  Report,
+  ResponsiveConfig,
+  Rules,
+  SkillConfig,
+  SnapshotFile,
+  SnapshotRow,
+  SnapshotSource,
+} from "./types";
 import { countFailed, validatePackage } from "./validator";
 
 const MAX_FILE_CHARS = 200_000;
@@ -16,8 +35,17 @@ const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 const stable = (x: unknown): string =>
   JSON.stringify(x, (_, v) => (isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
 
-export type NewProject = Partial<Pick<ProjectMeta, "displayName" | "slug" | "description" | "category" | "tags" | "version" | "startMode">> & { dnaId?: string };
-export type ProjectPatch = { expectedRevision: number; project?: Partial<ProjectMeta>; designDna?: DesignDna; rules?: Rules };
+export type NewProject = Partial<Pick<ProjectMeta, "displayName" | "slug" | "description" | "category" | "tags" | "version" | "startMode" | "builderMode">> & { dnaId?: string };
+export type ProjectPatch = {
+  expectedRevision: number;
+  project?: Partial<ProjectMeta>;
+  designDna?: DesignDna;
+  rules?: Rules;
+  layout?: LayoutConfig;
+  components?: ComponentsConfig;
+  responsive?: ResponsiveConfig;
+  authUi?: AuthUiConfig;
+};
 
 function assertConfig(config: unknown, draft: boolean) {
   const fields = configErrors(config, { draft });
@@ -51,9 +79,24 @@ export function makeService(store: Store) {
 
   /** Bumps the revision only if nobody else saved since `expected`. */
   async function bump(id: string, expected: number, patch: Record<string, unknown> = {}) {
-    const hit = await store.update<ProjectRow>("skill_projects", { id, revision: expected }, { ...patch, revision: expected + 1, status: "draft" });
+    const hit = await store.update<ProjectRow>("skill_projects", { id, revision: expected }, { revision: expected + 1, status: "draft", ...patch });
     if (!hit.length) throw new ApiError(409, "REVISION_CONFLICT", "This skill was changed somewhere else. Reload the page to continue.");
     return hit[0];
+  }
+
+  function snapshotFilesOf(files: FileRow[]): SnapshotFile[] {
+    return files.map((f) => ({ path: f.path, generated_content: f.generated_content, content: f.content }));
+  }
+
+  function nextCopySlug(base: string, used: Set<string>): string {
+    const stem = base.slice(0, 56).replace(/-+$/, "");
+    let candidate = `${stem}-copy`;
+    let n = 2;
+    while (used.has(candidate)) {
+      const suffix = `-copy-${n++}`;
+      candidate = `${base.slice(0, 64 - suffix.length).replace(/-+$/, "")}${suffix}`;
+    }
+    return candidate;
   }
 
   async function detail(id: string): Promise<ProjectDetail> {
@@ -127,7 +170,7 @@ export function makeService(store: Store) {
         tags: input.tags ?? [],
         version: input.version ?? "1.0.0",
         targetAgent: "antigravity",
-        builderMode: "guided",
+        builderMode: input.builderMode === "visual" ? "visual" : "guided",
         startMode: input.startMode ?? "blank",
       };
       const designDna = input.dnaId ? await snapshotOf(input.dnaId) : await snapshotOf(DEFAULT_DNA.id);
@@ -157,6 +200,10 @@ export function makeService(store: Store) {
         project: { ...current.config.project, ...(isObject(patch.project) ? patch.project : {}) },
         designDna: patch.designDna ?? current.config.designDna,
         rules: patch.rules ?? current.config.rules,
+        ...(patch.layout !== undefined ? { layout: patch.layout } : {}),
+        ...(patch.components !== undefined ? { components: patch.components } : {}),
+        ...(patch.responsive !== undefined ? { responsive: patch.responsive } : {}),
+        ...(patch.authUi !== undefined ? { authUi: patch.authUi } : {}),
       };
       assertConfig(config, true);
       if (stable(config) === stable(current.config)) return current;
@@ -232,8 +279,113 @@ export function makeService(store: Store) {
         zip_sha256: sha256(zip),
         zip_bytes: zip.length,
       });
+      await store.insert("skill_snapshots", {
+        project_id: id,
+        revision: project.revision,
+        version: project.version,
+        label: `Exported v${project.version} (rev ${project.revision})`.slice(0, 120),
+        source: "export",
+        config: structuredClone(current.config),
+        files: snapshotFilesOf(current.files),
+      });
       await store.update("skill_projects", { id, revision: project.revision }, { status: "exported" });
       return snapshot;
+    },
+
+    async duplicateProject(id: string) {
+      const current = await detail(id);
+      const used = new Set((await store.list<ProjectRow>("skill_projects")).map((p) => p.slug));
+      const slug = nextCopySlug(current.project.slug, used);
+      const copySuffix = " (Copy)";
+      const displayName = `${current.project.display_name.slice(0, 80 - copySuffix.length).trim()}${copySuffix}`;
+      const config: SkillConfig = {
+        ...structuredClone(current.config),
+        project: { ...current.config.project, displayName, slug },
+      };
+      assertConfig(config, true);
+      const created = await store.insert<ProjectRow>("skill_projects", { ...columns(config.project), status: "draft", revision: 1 });
+      try {
+        await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
+        for (const f of current.files) {
+          await store.upsert("instruction_files", { project_id: created.id, path: f.path, content: f.content, generated_content: f.generated_content }, ["project_id", "path"]);
+        }
+      } catch (e) {
+        await store.remove("skill_projects", { id: created.id });
+        throw e;
+      }
+      return detail(created.id);
+    },
+
+    async setArchived(id: string, archived: boolean, expectedRevision: number) {
+      await row(id);
+      await bump(id, expectedRevision, { status: archived ? "archived" : "draft" });
+      return detail(id);
+    },
+
+    async listSnapshots(id: string) {
+      await row(id);
+      const all = await store.list<SnapshotRow>("skill_snapshots", { project_id: id });
+      return all.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.revision - a.revision);
+    },
+
+    async createSnapshot(id: string, label?: unknown, source: SnapshotSource = "manual") {
+      const current = await detail(id);
+      const fallback = `v${current.project.version} · rev ${current.project.revision}`;
+      const raw = typeof label === "string" ? label.trim() : "";
+      const finalLabel = (raw || fallback).slice(0, 120);
+      return store.insert<SnapshotRow>("skill_snapshots", {
+        project_id: id,
+        revision: current.project.revision,
+        version: current.project.version,
+        label: finalLabel,
+        source,
+        config: structuredClone(current.config),
+        files: snapshotFilesOf(current.files),
+      });
+    },
+
+    async restoreSnapshot(id: string, snapshotId: string, expectedRevision: number) {
+      const current = await detail(id);
+      if (current.project.revision !== expectedRevision) await bump(id, expectedRevision);
+      const [target] = UUID.test(snapshotId) ? await store.list<SnapshotRow>("skill_snapshots", { id: snapshotId, project_id: id }) : [];
+      if (!target) throw new ApiError(404, "NOT_FOUND", "Snapshot not found.");
+
+      // Always record a pre-restore safety checkpoint before mutating the project.
+      await store.insert("skill_snapshots", {
+        project_id: id,
+        revision: current.project.revision,
+        version: current.project.version,
+        label: `Pre-restore backup (rev ${current.project.revision})`.slice(0, 120),
+        source: "pre-restore",
+        config: structuredClone(current.config),
+        files: snapshotFilesOf(current.files),
+      });
+
+      const restoredConfig = structuredClone(target.config);
+      if (restoredConfig.project.slug !== current.project.slug) {
+        const used = new Set((await store.list<ProjectRow>("skill_projects")).filter((p) => p.id !== id).map((p) => p.slug));
+        if (used.has(restoredConfig.project.slug)) restoredConfig.project.slug = current.project.slug;
+      }
+      assertConfig(restoredConfig, true);
+      try {
+        await bump(id, expectedRevision, columns(restoredConfig.project));
+      } catch (e) {
+        if (e instanceof DuplicateError) throw await slugTaken(restoredConfig.project.slug);
+        throw e;
+      }
+      await store.upsert("skill_configs", { project_id: id, schema_version: "1", config: restoredConfig }, ["project_id"]);
+
+      const nextFiles = Array.isArray(target.files) ? target.files : [];
+      const nextPaths = new Set(nextFiles.map((f) => f.path));
+      for (const existing of current.files) {
+        if (!nextPaths.has(existing.path)) await store.remove("instruction_files", { project_id: id, path: existing.path });
+      }
+      for (const f of nextFiles) {
+        if ((PACKAGE_PATHS as readonly string[]).includes(f.path)) {
+          await store.upsert("instruction_files", { project_id: id, path: f.path, content: f.content, generated_content: f.generated_content }, ["project_id", "path"]);
+        }
+      }
+      return detail(id);
     },
 
     async download(exportId: string) {

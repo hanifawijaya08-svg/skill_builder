@@ -88,9 +88,62 @@ ${roles.map(([key, name]) => `  --color-${name}: ${d.colors[key]};`).join("\n")}
 \`\`\``;
 }
 
-const components = (c: SkillConfig) => `# Component and Layout Rules
-
-${bullets(c.rules.components, "No component rules were selected.")}`;
+const components = (c: SkillConfig) => {
+  const parts = [`# Component and Layout Rules\n\n${bullets(c.rules.components, "No component rules were selected.")}`];
+  if (c.layout) {
+    const l = c.layout;
+    parts.push([
+      "## Layout",
+      `- Template: ${oneLine(l.template)}`,
+      `- Sidebar width: ${l.sidebarWidth}px (collapsible: ${l.collapsibleSidebar ? "yes" : "no"})`,
+      `- Header height: ${l.headerHeight}px (sticky: ${l.stickyHeader ? "yes" : "no"})`,
+      `- Content container max width: ${l.containerMaxWidth}px`,
+      `- Grid columns: ${l.gridColumns}`,
+      `- Mobile navigation: ${oneLine(l.mobileNav)}`,
+    ].join("\n"));
+  }
+  if (c.components) {
+    const cmp = c.components;
+    parts.push([
+      "## Component Styling & States",
+      `- Button: ${oneLine(cmp.buttonVariant)} variant, ${oneLine(cmp.buttonSize)} size`,
+      `- Input style: ${oneLine(cmp.inputStyle)}`,
+      `- Card style: ${oneLine(cmp.cardStyle)}`,
+      `- Hover effect: ${oneLine(cmp.states.hover)}`,
+      `- Focus ring: ${cmp.states.focusRingPx}px visible ring using the primary token`,
+      `- Disabled state: ${Math.round(cmp.states.disabledOpacity * 100)}% opacity and non-interactive cursor`,
+      `- Loading indicator: ${oneLine(cmp.states.loadingIndicator)}`,
+    ].join("\n"));
+  }
+  if (c.responsive) {
+    const r = c.responsive;
+    parts.push([
+      "## Responsive Breakpoints",
+      `- Mobile: up to ${r.breakpoints.mobileMax}px (${oneLine(r.mobileLayout)})`,
+      `- Tablet: ${r.breakpoints.mobileMax + 1}px to ${r.breakpoints.tabletMax}px (${oneLine(r.tabletLayout)})`,
+      `- Desktop: ${r.breakpoints.desktopMin}px and above (${oneLine(r.desktopLayout)})`,
+      `- Typography scale: ${oneLine(r.typeScale)}`,
+      `- Spacing scale: ${oneLine(r.spacingScale)}`,
+      `- Hide secondary content on mobile: ${r.hideSecondaryOnMobile ? "yes" : "no"}`,
+    ].join("\n"));
+  }
+  if (c.authUi) {
+    const a = c.authUi;
+    parts.push([
+      "## Authentication UI",
+      `- Template: ${oneLine(a.template)} (UI only, not backend auth logic)`,
+      `- Form position: ${oneLine(a.formPosition)}`,
+      `- Card width: ${a.cardWidth}px`,
+      `- Background style: ${oneLine(a.background)}`,
+      `- Input style: ${oneLine(a.inputStyle)}`,
+      `- Button style: ${oneLine(a.buttonStyle)}`,
+      `- Password visibility toggle: ${a.showPasswordToggle ? "enabled" : "hidden"}`,
+      `- Validation feedback: ${oneLine(a.validationStyle)}`,
+      `- Loading feedback: ${oneLine(a.loadingStyle)}`,
+    ].join("\n"));
+  }
+  return parts.join("\n\n");
+};
 
 const accessibility = (c: SkillConfig) => `# Accessibility Rules
 

@@ -18,17 +18,22 @@ function Choice({ name, checked, disabled, onChange, title, note }: { name: stri
 export default function CreateSkill() {
   const router = useRouter();
   const [startMode, setStartMode] = useState<"blank" | "preset">("blank");
+  const [builderMode, setBuilderMode] = useState<"guided" | "visual">("guided");
   const [displayName, setName] = useState("");
 
   useEffect(() => {
     const saved = JSON.parse(sessionStorage.getItem(NEW_SKILL_KEY) ?? "null");
-    if (saved) { setStartMode(saved.startMode ?? "blank"); setName(saved.displayName ?? ""); }
+    if (saved) {
+      setStartMode(saved.startMode ?? "blank");
+      setBuilderMode(saved.builderMode === "visual" ? "visual" : "guided");
+      setName(saved.displayName ?? "");
+    }
   }, []);
 
   const next = (e: React.FormEvent) => {
     e.preventDefault();
     const saved = JSON.parse(sessionStorage.getItem(NEW_SKILL_KEY) ?? "{}");
-    sessionStorage.setItem(NEW_SKILL_KEY, JSON.stringify({ ...saved, startMode, displayName: displayName.trim() }));
+    sessionStorage.setItem(NEW_SKILL_KEY, JSON.stringify({ ...saved, startMode, builderMode, displayName: displayName.trim() }));
     router.push("/skills/new/details");
   };
 
@@ -51,8 +56,8 @@ export default function CreateSkill() {
       </fieldset>
       <fieldset className="grid gap-3 md:grid-cols-3">
         <legend className="mb-2 font-semibold">Builder mode</legend>
-        <Choice name="mode" checked title="Guided" note="Step by step" />
-        <Choice name="mode" checked={false} disabled title="Visual" note="Planned (M2)" />
+        <Choice name="mode" checked={builderMode === "guided"} onChange={() => setBuilderMode("guided")} title="Guided" note="Step by step" />
+        <Choice name="mode" checked={builderMode === "visual"} onChange={() => setBuilderMode("visual")} title="Visual" note="Live Preview workspace (M2a)" />
         <Choice name="mode" checked={false} disabled title="AI-Assisted" note="Planned (M4)" />
       </fieldset>
       <div className="card flex flex-col gap-4">

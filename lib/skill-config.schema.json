@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "skill-config.schema.json",
-  "title": "Frontend Skill Builder - canonical configuration (M1)",
+  "title": "Frontend Skill Builder - canonical configuration (M1-M2)",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "project", "designDna", "rules"],
@@ -19,7 +19,7 @@
         "tags": { "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32 } },
         "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "default": "1.0.0" },
         "targetAgent": { "const": "antigravity" },
-        "builderMode": { "const": "guided" },
+        "builderMode": { "enum": ["guided", "visual"] },
         "startMode": { "enum": ["blank", "preset"] }
       }
     },
@@ -109,6 +109,82 @@
             "rules": { "type": "array", "minItems": 1, "items": { "type": "string" } }
           }
         }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template", "sidebarWidth", "headerHeight", "containerMaxWidth", "gridColumns", "stickyHeader", "collapsibleSidebar", "mobileNav"],
+      "properties": {
+        "template": { "enum": ["dashboard", "sidebar", "top-nav", "split", "full-width", "centered", "landing"] },
+        "sidebarWidth": { "type": "integer", "minimum": 180, "maximum": 360 },
+        "headerHeight": { "type": "integer", "minimum": 48, "maximum": 96 },
+        "containerMaxWidth": { "type": "integer", "minimum": 960, "maximum": 1600 },
+        "gridColumns": { "enum": [4, 8, 12] },
+        "stickyHeader": { "type": "boolean" },
+        "collapsibleSidebar": { "type": "boolean" },
+        "mobileNav": { "enum": ["drawer", "bottom-bar", "top-menu"] }
+      }
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["buttonVariant", "buttonSize", "inputStyle", "cardStyle", "states"],
+      "properties": {
+        "buttonVariant": { "enum": ["solid", "outline", "soft", "ghost"] },
+        "buttonSize": { "enum": ["sm", "md", "lg"] },
+        "inputStyle": { "enum": ["outlined", "filled", "underlined"] },
+        "cardStyle": { "enum": ["bordered", "elevated", "flat"] },
+        "states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hover", "focusRingPx", "disabledOpacity", "loadingIndicator"],
+          "properties": {
+            "hover": { "enum": ["darken", "lift", "border"] },
+            "focusRingPx": { "type": "integer", "minimum": 1, "maximum": 4 },
+            "disabledOpacity": { "type": "number", "minimum": 0.3, "maximum": 0.7 },
+            "loadingIndicator": { "enum": ["spinner", "skeleton", "pulse"] }
+          }
+        }
+      }
+    },
+    "responsive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["breakpoints", "mobileLayout", "tabletLayout", "desktopLayout", "typeScale", "spacingScale", "hideSecondaryOnMobile"],
+      "properties": {
+        "breakpoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mobileMax", "tabletMax", "desktopMin"],
+          "properties": {
+            "mobileMax": { "type": "integer", "minimum": 480, "maximum": 767 },
+            "tabletMax": { "type": "integer", "minimum": 768, "maximum": 1279 },
+            "desktopMin": { "type": "integer", "minimum": 1024, "maximum": 1440 }
+          }
+        },
+        "mobileLayout": { "enum": ["stack", "compact-grid"] },
+        "tabletLayout": { "enum": ["two-column", "collapsible-sidebar"] },
+        "desktopLayout": { "enum": ["sidebar-grid", "top-nav-grid"] },
+        "typeScale": { "enum": ["compact", "fluid", "fixed"] },
+        "spacingScale": { "enum": ["compact", "adaptive", "fixed"] },
+        "hideSecondaryOnMobile": { "type": "boolean" }
+      }
+    },
+    "authUi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template", "formPosition", "cardWidth", "background", "inputStyle", "buttonStyle", "showPasswordToggle", "validationStyle", "loadingStyle"],
+      "properties": {
+        "template": { "enum": ["centered", "split-screen", "minimal", "enterprise", "mobile", "register", "forgot-password", "otp"] },
+        "formPosition": { "enum": ["center", "left", "right"] },
+        "cardWidth": { "type": "integer", "minimum": 320, "maximum": 520 },
+        "background": { "enum": ["solid", "subtle-grid", "split-brand"] },
+        "inputStyle": { "enum": ["outlined", "filled"] },
+        "buttonStyle": { "enum": ["full-width", "auto"] },
+        "showPasswordToggle": { "type": "boolean" },
+        "validationStyle": { "enum": ["inline", "summary"] },
+        "loadingStyle": { "enum": ["button-spinner", "disabled-label"] }
       }
     }
   },

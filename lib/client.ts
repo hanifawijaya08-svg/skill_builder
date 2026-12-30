@@ -62,8 +62,18 @@ export function useProject(id: string) {
       const version = s.version;
       setStatus("saving");
       try {
-        const { project, designDna, rules } = s.config;
-        const d = await api<ProjectDetail>(`/api/skills/${id}`, "PATCH", { expectedRevision: s.revision, project, designDna, rules });
+        const { project, designDna, rules, layout, components, responsive, authUi } = s.config;
+        const payload = {
+          expectedRevision: s.revision,
+          project,
+          designDna,
+          rules,
+          ...(layout !== undefined ? { layout } : {}),
+          ...(components !== undefined ? { components } : {}),
+          ...(responsive !== undefined ? { responsive } : {}),
+          ...(authUi !== undefined ? { authUi } : {}),
+        };
+        const d = await api<ProjectDetail>(`/api/skills/${id}`, "PATCH", payload);
         s.revision = d.project.revision;
         s.savedVersion = version;
         setDetail(d);

@@ -7,8 +7,9 @@ import type { ProjectRow } from "@/lib/types";
 export default function Dashboard() {
   const { data, error, reload } = useLoad<{ skills: ProjectRow[] }>("/api/skills");
   const skills = data?.skills ?? [];
-  const count = (status: string) => skills.filter((s) => s.status === status).length;
-  const cards = [["Total Skills", skills.length, "/skills"], ["Drafts", count("draft"), "/skills?status=draft"], ["Validated", count("validated"), "/skills?status=validated"], ["Exported", count("exported"), "/skills?status=exported"]] as const;
+  const active = skills.filter((s) => s.status !== "archived");
+  const count = (status: string) => active.filter((s) => s.status === status).length;
+  const cards = [["Total Skills", active.length, "/skills"], ["Drafts", count("draft"), "/skills?status=draft"], ["Validated", count("validated"), "/skills?status=validated"], ["Exported", count("exported"), "/skills?status=exported"]] as const;
   return (
     <>
       <PageHeader title="Dashboard" description="Create, validate and export frontend skills for your coding agent.">
@@ -36,7 +37,7 @@ export default function Dashboard() {
               <section className="card lg:col-span-2" aria-labelledby="recent">
                 <h2 id="recent" className="mb-2 text-lg font-semibold">Recent Skills</h2>
                 <ul>
-                  {skills.slice(0, 5).map((s) => (
+                  {active.slice(0, 5).map((s) => (
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
                       <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                         <p className="font-semibold">{s.display_name}</p>
@@ -61,7 +62,7 @@ export default function Dashboard() {
             <h2 id="builders" className="mb-2 text-lg font-semibold">Builder Availability</h2>
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
               <li><strong>Frontend Skill Builder</strong>: available (Guided mode)</li>
-              <li className="text-muted">Visual builder: planned (M2)</li>
+              <li><strong>Visual builder</strong>: available (M2 — Layout, Components, Responsive, Auth UI &amp; Live Preview)</li>
               <li className="text-muted">Advanced builder: planned (M3)</li>
               <li className="text-muted">AI-assisted builder: planned (M4)</li>
               <li className="text-muted">Testing and Documentation builders: roadmap</li>

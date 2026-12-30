@@ -6,7 +6,17 @@ import { SaveError } from "@/components/save-status";
 import { Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { useLoad, useProject } from "@/lib/client";
 import { contrastRatio, textPairs } from "@/lib/contrast";
+import { designTokensCss, designTokensJson } from "@/lib/tokens-export";
 import type { DnaEntry } from "@/lib/types";
+
+function downloadText(filename: string, content: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const isDark = (d: DnaEntry) => contrastRatio(d.tokens.colors.canvas, "#000000") < 5;
 
@@ -60,6 +70,22 @@ function Library({ entries, initial, skillId, onApply }: Props) {
           {onApply && <button type="button" className="btn btn-primary" onClick={() => onApply(current)}>Apply &amp; Continue to Rules</button>}
           {!current.builtin && <Link className="btn btn-secondary" href={`/design-dna/${current.id}?x=1${suffix}`}>Edit</Link>}
           <Link className={`btn ${onApply ? "btn-secondary" : "btn-primary"}`} href={`/design-dna/new?from=${current.id}${suffix}`}>Duplicate &amp; Customize</Link>
+          <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+            <button
+              type="button"
+              className="btn btn-secondary flex-1 text-xs"
+              onClick={() => downloadText(`${current.id}-tokens.json`, designTokensJson(current.tokens), "application/json;charset=utf-8")}
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary flex-1 text-xs"
+              onClick={() => downloadText(`${current.id}-tokens.css`, designTokensCss(current.tokens), "text/css;charset=utf-8")}
+            >
+              Export CSS
+            </button>
+          </div>
         </aside>
       </div>
     </>

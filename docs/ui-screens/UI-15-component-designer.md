@@ -1,25 +1,23 @@
 # UI-15: Component Designer
 
-**Milestone:** M2  
-**Status:** TEMPLATE — specification pending v1.3
+**Milestone:** M2 (M2b)  
+**Status:** Diimplementasikan (31 Des 2026) — `components/visual-panels.tsx` (`ComponentsPanel`), tersinkron ke `LivePreview` & `references/components.md`
 
 ## Goal
-_TBD_
+Mengonfigurasi gaya dasar komponen (button, input, card) dan aturan state interaktif (`hover`, `focus`, `disabled`, `loading`) agar konsisten antara Live Preview dan `references/components.md`.
 
 ## Entry points and navigation
-_TBD_
+- Tab **Components** di dalam `UI-12 Visual Builder Workspace` (`/skills/[id]/visual`).
 
 ## Layout and components
-_TBD_
+- Canonical schema `components`: `buttonVariant` (`solid | outline | soft | ghost`), `buttonSize` (`sm | md | lg`), `inputStyle` (`outlined | filled | underlined`), `cardStyle` (`bordered | elevated | flat`), dan `states` (`hover`, `focusRingPx` `1–4`, `disabledOpacity` `0.3–0.7`, `loadingIndicator` `spinner | skeleton | pulse`).
+- Generator menulis bagian `## Component Styling & States` di `references/components.md` tanpa nilai `#HEX` mentah agar lolos `DNA-003`.
 
 ## User interactions and states
-_TBD_
+- Preview memungkinkan pengguna beralih antara state `Default`, `Hover`, `Focus`, `Disabled`, dan `Loading` pada komponen yang sama.
 
 ## Validation, errors and accessibility
-_TBD_
+- Fokus visual minimum `1–4px` dan jelas; kontras tombol/input mengikuti token Design DNA.
 
 ## Related FR / UX / test cases
-_TBD_
-
-## Google Stitch prompt
-_TBD_
+- FR-045–054, FR-091, FR-095, NFR-005, ADR-014, ADR-017.

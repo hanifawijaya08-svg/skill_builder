@@ -1,25 +1,23 @@
 # UI-14: Layout Designer
 
-**Milestone:** M2  
-**Status:** TEMPLATE — specification pending v1.3
+**Milestone:** M2 (M2b)  
+**Status:** Diimplementasikan (31 Des 2026) — `components/visual-panels.tsx` (`LayoutPanel`), tersinkron ke `LivePreview` & `references/components.md`
 
 ## Goal
-_TBD_
+Menentukan struktur kerangka aplikasi (template layout, ukuran navigasi, container, grid, dan perilaku mobile nav) yang dipakai bersama oleh Live Preview dan generator instruksi.
 
 ## Entry points and navigation
-_TBD_
+- Tab **Layout** di dalam `UI-12 Visual Builder Workspace` (`/skills/[id]/visual`).
 
 ## Layout and components
-_TBD_
+- Canonical schema `layout`: `template` (`dashboard | sidebar | top-nav | split | full-width | centered | landing`), `sidebarWidth` (`180–360px`), `headerHeight` (`48–96px`), `containerMaxWidth` (`960–1600px`), `gridColumns` (`4 | 8 | 12`), `stickyHeader`, `collapsibleSidebar`, `mobileNav` (`drawer | bottom-bar | top-menu`).
+- Terhubung ke tab `Layout` di `<LivePreview />` dan bagian `## Layout` pada `references/components.md`.
 
 ## User interactions and states
-_TBD_
+- Perubahan nilai langsung mengubah proporsi kerangka di preview dan menandai file instruksi `stale` hingga di-regenerate.
 
 ## Validation, errors and accessibility
-_TBD_
+- Validasi rentang numerik via JSON Schema sebelum simpan; navigasi mobile wajib mendukung keyboard & focus trap.
 
 ## Related FR / UX / test cases
-_TBD_
-
-## Google Stitch prompt
-_TBD_
+- FR-035–043, FR-096, NFR-002, NFR-004, ADR-014, ADR-017.

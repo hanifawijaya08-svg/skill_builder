@@ -18,6 +18,48 @@ export type Rules = {
   workflow: string[];
   accessibility: { level: "WCAG 2.2 AA"; rules: string[] };
 };
+export type LayoutConfig = {
+  template: "dashboard" | "sidebar" | "top-nav" | "split" | "full-width" | "centered" | "landing";
+  sidebarWidth: number;
+  headerHeight: number;
+  containerMaxWidth: number;
+  gridColumns: 4 | 8 | 12;
+  stickyHeader: boolean;
+  collapsibleSidebar: boolean;
+  mobileNav: "drawer" | "bottom-bar" | "top-menu";
+};
+export type ComponentsConfig = {
+  buttonVariant: "solid" | "outline" | "soft" | "ghost";
+  buttonSize: "sm" | "md" | "lg";
+  inputStyle: "outlined" | "filled" | "underlined";
+  cardStyle: "bordered" | "elevated" | "flat";
+  states: {
+    hover: "darken" | "lift" | "border";
+    focusRingPx: number;
+    disabledOpacity: number;
+    loadingIndicator: "spinner" | "skeleton" | "pulse";
+  };
+};
+export type ResponsiveConfig = {
+  breakpoints: { mobileMax: number; tabletMax: number; desktopMin: number };
+  mobileLayout: "stack" | "compact-grid";
+  tabletLayout: "two-column" | "collapsible-sidebar";
+  desktopLayout: "sidebar-grid" | "top-nav-grid";
+  typeScale: "compact" | "fluid" | "fixed";
+  spacingScale: "compact" | "adaptive" | "fixed";
+  hideSecondaryOnMobile: boolean;
+};
+export type AuthUiConfig = {
+  template: "centered" | "split-screen" | "minimal" | "enterprise" | "mobile" | "register" | "forgot-password" | "otp";
+  formPosition: "center" | "left" | "right";
+  cardWidth: number;
+  background: "solid" | "subtle-grid" | "split-brand";
+  inputStyle: "outlined" | "filled";
+  buttonStyle: "full-width" | "auto";
+  showPasswordToggle: boolean;
+  validationStyle: "inline" | "summary";
+  loadingStyle: "button-spinner" | "disabled-label";
+};
 export type ProjectMeta = {
   displayName: string;
   slug: string;
@@ -26,10 +68,19 @@ export type ProjectMeta = {
   tags?: string[];
   version: string;
   targetAgent: "antigravity";
-  builderMode: "guided";
+  builderMode: "guided" | "visual";
   startMode: "blank" | "preset";
 };
-export type SkillConfig = { schemaVersion: "1"; project: ProjectMeta; designDna: DesignDna; rules: Rules };
+export type SkillConfig = {
+  schemaVersion: "1";
+  project: ProjectMeta;
+  designDna: DesignDna;
+  rules: Rules;
+  layout?: LayoutConfig;
+  components?: ComponentsConfig;
+  responsive?: ResponsiveConfig;
+  authUi?: AuthUiConfig;
+};
 export type FileMap = Record<string, string>;
 export type Finding = {
   ruleId: string;
@@ -65,6 +116,19 @@ export type ExportRow = {
   files: { path: string; content: string; sha256: string; bytes: number }[];
   zip_sha256: string;
   zip_bytes: number;
+  created_at: string;
+};
+export type SnapshotFile = { path: string; generated_content: string; content: string };
+export type SnapshotSource = "manual" | "export" | "pre-restore";
+export type SnapshotRow = {
+  id: string;
+  project_id: string;
+  revision: number;
+  version: string;
+  label: string;
+  source: SnapshotSource;
+  config: SkillConfig;
+  files: SnapshotFile[];
   created_at: string;
 };
 export type ProjectDetail = {

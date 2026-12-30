@@ -1,5 +1,13 @@
 export type Row = Record<string, unknown>;
-export type Table = "skill_projects" | "skill_configs" | "design_dna" | "design_dna_versions" | "instruction_files" | "validation_reports" | "export_snapshots";
+export type Table =
+  | "skill_projects"
+  | "skill_configs"
+  | "design_dna"
+  | "design_dna_versions"
+  | "instruction_files"
+  | "validation_reports"
+  | "export_snapshots"
+  | "skill_snapshots";
 
 export interface Store {
   list<T>(table: Table, match?: Row): Promise<T[]>;

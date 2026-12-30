@@ -4,7 +4,17 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Alert, Loading, PageHeader, Stepper } from "@/components/ui";
 import { api, useLoad } from "@/lib/client";
+import { designTokensCss, designTokensJson } from "@/lib/tokens-export";
 import type { ExportRow, ProjectDetail } from "@/lib/types";
+
+function downloadText(filename: string, content: string, mime = "text/plain;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function Export() {
   const { id } = useParams<{ id: string }>();
@@ -14,7 +24,7 @@ export default function Export() {
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   if (!data) return <Loading error={error} retry={reload} />;
-  const { project, report, files, stale, lastExport } = data;
+  const { project, config, report, files, stale, lastExport } = data;
   const ready = !!report && report.errors === 0 && !stale;
   const snapshot = created ?? (lastExport?.revision === project.revision ? lastExport : undefined);
 
@@ -29,7 +39,7 @@ export default function Export() {
   return (
     <>
       <Stepper step={5} skillId={id} />
-      <PageHeader title="Skill Export & Package Manager" description="Create a snapshot of this revision and download it as a ZIP."><Link className="btn btn-secondary" href={`/skills/${id}/validate`}>Back to Validation</Link></PageHeader>
+      <PageHeader title="Skill Export & Package Manager" description="Create a snapshot of this revision and download it as a ZIP or individual files."><Link className="btn btn-secondary" href={`/skills/${id}/validate`}>Back to Validation</Link></PageHeader>
       {!ready && <Alert tone="warning">{stale ? "Settings changed after the files were generated." : "This revision has not passed validation."} <Link className="underline" href={`/skills/${id}/validate`}>Open the Validation Center</Link>.</Alert>}
       {failure && <Alert>{failure} <button type="button" className="font-semibold underline" onClick={make}>Retry</button></Alert>}
       <div className="grid items-start gap-6 lg:grid-cols-3">
@@ -37,7 +47,39 @@ export default function Export() {
           <p>Readiness: <strong>{report ? `${report.findings.filter((f) => f.passed).length}/${report.findings.length} checks passed, ${report.errors} errors` : "not validated"}</strong></p>
           <p>Version: <strong>{project.version}</strong> · Target: <strong>Google Antigravity</strong> (runtime not yet tested)</p>
           <h2 className="font-semibold">Files</h2>
-          <ul className="font-mono text-xs">{files.map((f) => <li key={f.path} className="border-t border-line py-2">{f.path}</li>)}</ul>
+          <ul className="font-mono text-xs">
+            {files.map((f) => {
+              const base = f.path.split("/").at(-1) ?? f.path;
+              return (
+                <li key={f.path} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2">
+                  <span className="break-all">{f.path}</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary min-h-8 px-3 py-1 font-sans text-xs"
+                    onClick={() => downloadText(base, f.content, "text/markdown;charset=utf-8")}
+                  >
+                    Download
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+            <button
+              type="button"
+              className="btn btn-secondary text-xs"
+              onClick={() => downloadText(`${project.slug}-tokens.json`, designTokensJson(config.designDna), "application/json;charset=utf-8")}
+            >
+              Export Tokens JSON
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary text-xs"
+              onClick={() => downloadText(`${project.slug}-tokens.css`, designTokensCss(config.designDna), "text/css;charset=utf-8")}
+            >
+              Export CSS Variables
+            </button>
+          </div>
           <label className="flex items-start gap-3"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I have reviewed these files and want to create a snapshot.</label>
           <div><button type="button" className="btn btn-primary" disabled={!ready || !confirmed || busy} onClick={make}>{busy ? "Generating…" : "Generate Package"}</button></div>
           {snapshot && ready && (

@@ -107,3 +107,10 @@ Migrasi berjalan dua kali tanpa error; akses dengan anon key ditolak; export rev
 
 ## Open questions
 - Retensi snapshot dan penghapusan proyek (M2).
+
+## Migration 0002 (M2a — `supabase/migrations/0002_m2_snapshots.sql`)
+Menambahkan tabel `skill_snapshots` untuk Version History & Restore (UI-17, FR-008, FR-130, ADR-016):
+- Kolom: `id`, `project_id` (`on delete cascade`), `revision`, `version`, `label` (`1–120` char), `source` (`'manual' | 'export' | 'pre-restore'`), `config` (`jsonb`), `files` (`jsonb`), `created_at`.
+- Index: `skill_snapshots_project_idx (project_id, created_at desc)`.
+- RLS diaktifkan **tanpa policy**, akses hanya untuk `service_role`.
+- Dijalankan dan terverifikasi idempoten + isolasi RLS `anon` pada PostgreSQL via PGlite (`tests/migration.test.ts`). Perlu dijalankan di SQL Editor Supabase live sebelum deploy M2a ke Vercel.

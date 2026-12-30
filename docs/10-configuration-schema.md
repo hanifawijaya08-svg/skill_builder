@@ -56,3 +56,8 @@ Jika pengguna mengedit di dalam blok generated, regenerate wajib menampilkan per
 | shadow | low |
 | density | balanced |
 | motion | 200ms ease-out (tidak diedit di M1; Motion Builder M3) |
+
+## 6. Perluasan opsional M2 (ADR-014, ADR-017)
+`schemaVersion` tetap `"1"` agar seluruh skill M1 tetap valid. `project.builderMode` menerima `"guided"` atau `"visual"`. Empat blok opsional tingkat atas ditambahkan: `layout`, `components`, `responsive`, dan `authUi`.
+- Bila keempat blok ini tidak diisi, hasil generate **identik byte-for-byte** dengan M1.
+- Bila salah satu diisi, generator menambahkan bagian Markdown terstruktur di `references/components.md` tanpa nilai `#HEX` mentah (agar aturan `DNA-003` tetap lulus).

@@ -146,12 +146,124 @@ try {
   check("search is kept in the URL", page.url().includes("q=zzz"));
   await btn("Clear filters").click();
 
+  // M2a: Visual Builder Workspace & Live Preview
+  await page.goto(`${BASE}/skills/${id}/visual`);
+  await page.getByLabel("Live preview").waitFor();
+  await btn("Mobile").click();
+  await btn("Dark").click();
+  await btn("Auth UI").click();
+  await btn("Hover").click();
+  check(
+    "visual workspace live preview switches viewport, theme, view and state",
+    (await btn("Mobile").getAttribute("aria-pressed")) === "true" &&
+      (await btn("Dark").getAttribute("aria-pressed")) === "true" &&
+      (await btn("Auth UI").getAttribute("aria-pressed")) === "true" &&
+      (await btn("Hover").getAttribute("aria-pressed")) === "true",
+  );
+  await shot("visual-workspace");
+
+  // M2b: Interactive Layout, Components & Responsive designers + persistence + enriched generation
+  await page.getByRole("tab", { name: "Layout", exact: true }).click();
+  await page.getByLabel("Layout template").selectOption("top-nav");
+  await page.getByLabel("Grid columns").selectOption("8");
+  await saved();
+  const previewText = await page.getByLabel("Live preview").innerText();
+  const layoutPreviewOk = previewText.includes("TOP-NAV") && previewText.includes("Grid 8 cols");
+
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await page.getByLabel("Button variant").selectOption("outline");
+  await page.getByLabel("Loading indicator").selectOption("skeleton");
+  await saved();
+  await btn("Loading").click();
+  const skeletonVisible = await page.locator('[data-loading-style="skeleton"]').first().isVisible();
+
+  await page.getByRole("tab", { name: "Responsive", exact: true }).click();
+  await page.getByLabel("Mobile max (px)").fill("600");
+  await page.getByLabel("Hide secondary panels on mobile").check();
+  await saved();
+
+  await page.getByRole("tab", { name: "Auth UI", exact: true }).click();
+  await page.getByLabel("Auth template").selectOption("split-screen");
+  await page.getByLabel("Card width (px)").fill("460");
+  await page.getByLabel("Show password visibility toggle").uncheck();
+  await saved();
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Responsive", exact: true }).click();
+  const mobileMaxVal = await page.getByLabel("Mobile max (px)").inputValue();
+  const hideSecChecked = await page.getByLabel("Hide secondary panels on mobile").isChecked();
+
+  await page.getByRole("tab", { name: "Auth UI", exact: true }).click();
+  const authTemplateVal = await page.getByLabel("Auth template").inputValue();
+  const authWidthVal = await page.getByLabel("Card width (px)").inputValue();
+  const authPwToggle = await page.getByLabel("Show password visibility toggle").isChecked();
+
+  await page.goto(`${BASE}/skills/${id}/validate`);
+  await btn("Regenerate and revalidate").click();
+  await page.getByText("0 error(s)").waitFor();
+  await page.goto(`${BASE}/skills/${id}/instructions?file=references%2Fcomponents.md`);
+  await page.getByLabel("Edit references/components.md").waitFor();
+  const cmpMd = await page.getByLabel("Edit references/components.md").inputValue();
+  check(
+    "M2b+M2c layout, components, responsive and auth UI designers persist, preview and generate",
+    layoutPreviewOk &&
+      skeletonVisible &&
+      mobileMaxVal === "600" &&
+      hideSecChecked &&
+      authTemplateVal === "split-screen" &&
+      authWidthVal === "460" &&
+      !authPwToggle &&
+      cmpMd.includes("## Layout") &&
+      cmpMd.includes("## Component Styling & States") &&
+      cmpMd.includes("## Responsive Breakpoints") &&
+      cmpMd.includes("## Authentication UI") &&
+      cmpMd.includes("- Template: split-screen") &&
+      cmpMd.includes("- Card width: 460px") &&
+      cmpMd.includes("- Password visibility toggle: hidden"),
+  );
+
+  // M2a: Version History checkpoint & restore (with automatic Pre-restore backup)
+  await page.goto(`${BASE}/skills/${id}/versions`);
+  await page.getByLabel("Checkpoint label (optional)").fill("Before font tweak");
+  await btn("Save Checkpoint").click();
+  await page.getByText("Before font tweak").first().waitFor();
+  await page.goto(`${BASE}/skills/${id}/visual`);
+  await page.getByLabel("Interface font").fill("IBM Plex Sans");
+  await saved();
+  await page.goto(`${BASE}/skills/${id}/versions`);
+  await page.getByRole("button", { name: "Restore Before font tweak" }).first().click();
+  await page.getByText("Pre-restore").first().waitFor();
+  await shot("versions");
+  check("version history saves checkpoint and creates Pre-restore backup on restore", true);
+
+  // M2a: Individual file & Design Tokens export
+  await page.goto(`${BASE}/skills/${id}/export`);
+  const [tokenDl] = await Promise.all([page.waitForEvent("download"), btn("Export Tokens JSON").click()]);
+  check(
+    "export page downloads tokens JSON and shows per-file download",
+    tokenDl.suggestedFilename().endsWith("-tokens.json") && (await btn("Download").count()) === 4,
+    tokenDl.suggestedFilename(),
+  );
+
+  // M2a: Duplicate & Archive / Restore in My Skills
+  await page.goto(`${BASE}/skills`);
+  await page.getByRole("button", { name: "Duplicate Modern Frontend Designer" }).first().click();
+  await page.getByText("Modern Frontend Designer (Copy)").first().waitFor();
+  await page.getByRole("button", { name: "Archive Modern Frontend Designer (Copy)" }).first().click();
+  await page.getByRole("button", { name: "Archive Modern Frontend Designer (Copy)" }).first().waitFor({ state: "detached" });
+  await page.getByLabel("Status").selectOption("archived");
+  await page.getByText("Modern Frontend Designer (Copy)").first().waitFor();
+  await page.getByRole("button", { name: "Restore Modern Frontend Designer (Copy)" }).first().click();
+  await page.getByLabel("Status").selectOption("all");
+  await page.getByText("Modern Frontend Designer (Copy)").first().waitFor();
+  check("duplicate, archive and restore work in My Skills", true);
+
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
   const traversal = await page.request.put(`${BASE}/api/skills/${id}/files/..%2F..%2Fpackage.json`, { data: { content: "x", expectedRevision: 1 } });
   check("cross-site, non-JSON and traversal writes refused", cross.status() === 403 && plain.status() === 415 && traversal.status() >= 400, `${cross.status()} ${plain.status()} ${traversal.status()}`);
 
-  const paths = ["/dashboard", "/skills", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "rules", "instructions", "validate", "export"].map((s) => `/skills/${id}/${s}`)];
+  const paths = ["/dashboard", "/skills", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
   const overflow = [];
   for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });

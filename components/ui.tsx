@@ -8,7 +8,19 @@ export function Stepper({ step, skillId }: { step: number; skillId?: string }) {
   const links = skillId ? [null, "details", "design", "rules", "instructions"] : [];
   return (
     <nav aria-label="Progress" className="mb-4">
-      <p className="mb-2 text-sm font-semibold text-primary">Step {step} of 5</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-primary">Step {step} of 5</p>
+        {skillId && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/visual`}>
+              Visual Studio
+            </Link>
+            <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/versions`}>
+              Versions
+            </Link>
+          </div>
+        )}
+      </div>
       <ol className="flex flex-wrap gap-2 text-xs">
         {STEPS.map((label, i) => {
           const style = `rounded-full px-3 py-1 ${i + 1 === step ? "bg-primary font-semibold text-white" : "bg-subtle text-muted"}`;
@@ -54,7 +66,7 @@ export const Badge = ({ tone = "neutral", children }: { tone?: Tone; children: R
   <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
 );
 export const StatusBadge = ({ status }: { status: string }) => (
-  <Badge tone={status === "validated" ? "success" : status === "exported" ? "success" : "warning"}>{status[0].toUpperCase() + status.slice(1)}</Badge>
+  <Badge tone={status === "validated" || status === "exported" ? "success" : status === "archived" ? "neutral" : "warning"}>{status[0].toUpperCase() + status.slice(1)}</Badge>
 );
 export const Alert = ({ tone = "danger", children }: { tone?: Tone; children: React.ReactNode }) => (
   <div role={tone === "danger" ? "alert" : "status"} className={`mb-4 rounded-xl p-4 text-sm ${TONES[tone]}`}>{children}</div>

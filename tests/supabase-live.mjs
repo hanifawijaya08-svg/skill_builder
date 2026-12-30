@@ -16,6 +16,7 @@ const TABLES = [
   "instruction_files",
   "validation_reports",
   "export_snapshots",
+  "skill_snapshots",
 ];
 const EXPECTED_PATHS = [
   "SKILL.md",
@@ -105,13 +106,14 @@ delete childEnv.DATA_BACKEND;
 
 let server = null;
 let createdProjectId = null;
+let duplicatedProjectId = null;
 let createdDnaId = null;
 let ephemeralAdminId = null;
 let ephemeralOtherId = null;
 let cleanupFailed = false;
 
 try {
-  // 1. Service-role table reachability for all 7 tables
+  // 1. Service-role table reachability for all 8 tables
   for (const table of TABLES) {
     const { error } = await admin.from(table).select("*").limit(1);
     assert(`service_role select ${table}`, !error, error?.message ?? "reachable");
@@ -372,6 +374,137 @@ try {
     `status=${dlRes.status}, shaMatch=${dlSha === snapshot.zip_sha256}, files=${zipPaths.length}`,
   );
 
+  // 3b. M2 live API lifecycle (manual snapshot, visual fields, duplicate, archive/restore, snapshot restore)
+  const manualSnapRes = await reqJson(`/api/skills/${createdProjectId}/snapshots`, {
+    method: "POST",
+    body: { label: "Live baseline before M2" },
+  });
+  const manualSnapId = manualSnapRes.json?.id ?? null;
+  assert(
+    "POST /api/skills/:id/snapshots creates manual checkpoint",
+    manualSnapRes.status === 200 && Boolean(manualSnapId) && manualSnapRes.json?.source === "manual",
+    `status=${manualSnapRes.status}, source=${manualSnapRes.json?.source}`,
+  );
+
+  const listSnapsRes = await reqJson(`/api/skills/${createdProjectId}/snapshots`);
+  const snapSources = (listSnapsRes.json?.snapshots ?? []).map((s) => s.source);
+  assert(
+    "GET /api/skills/:id/snapshots lists manual and export snapshots",
+    listSnapsRes.status === 200 && snapSources.includes("manual") && snapSources.includes("export"),
+    `status=${listSnapsRes.status}, count=${snapSources.length}`,
+  );
+
+  const m2PatchRes = await reqJson(`/api/skills/${createdProjectId}`, {
+    method: "PATCH",
+    body: {
+      expectedRevision: 4,
+      layout: {
+        template: "top-nav",
+        sidebarWidth: 240,
+        headerHeight: 64,
+        containerMaxWidth: 1200,
+        gridColumns: 8,
+        stickyHeader: true,
+        collapsibleSidebar: false,
+        mobileNav: "bottom-bar",
+      },
+      components: {
+        buttonVariant: "outline",
+        buttonSize: "md",
+        inputStyle: "filled",
+        cardStyle: "elevated",
+        states: { hover: "lift", focusRingPx: 3, disabledOpacity: 0.5, loadingIndicator: "skeleton" },
+      },
+      responsive: {
+        breakpoints: { mobileMax: 600, tabletMax: 1020, desktopMin: 1200 },
+        mobileLayout: "compact-grid",
+        tabletLayout: "two-column",
+        desktopLayout: "top-nav-grid",
+        typeScale: "fluid",
+        spacingScale: "adaptive",
+        hideSecondaryOnMobile: true,
+      },
+      authUi: {
+        template: "split-screen",
+        formPosition: "right",
+        cardWidth: 460,
+        background: "split-brand",
+        inputStyle: "filled",
+        buttonStyle: "full-width",
+        showPasswordToggle: false,
+        validationStyle: "summary",
+        loadingStyle: "button-spinner",
+      },
+    },
+  });
+  assert(
+    "PATCH /api/skills/:id persists M2 visual sections (rev 5, stale)",
+    m2PatchRes.status === 200 &&
+      m2PatchRes.json?.project?.revision === 5 &&
+      m2PatchRes.json?.stale === true &&
+      m2PatchRes.json?.config?.authUi?.template === "split-screen",
+    `status=${m2PatchRes.status}, rev=${m2PatchRes.json?.project?.revision}, stale=${m2PatchRes.json?.stale}`,
+  );
+
+  const m2GenRes = await reqJson(`/api/skills/${createdProjectId}/generate`, { method: "POST", body: {} });
+  const m2Cmp = (m2GenRes.json?.files ?? []).find((f) => f.path === "references/components.md")?.content ?? "";
+  assert(
+    "POST /api/skills/:id/generate enriches references/components.md (rev 6)",
+    m2GenRes.status === 200 &&
+      m2GenRes.json?.project?.revision === 6 &&
+      m2Cmp.includes("## Layout") &&
+      m2Cmp.includes("## Component Styling & States") &&
+      m2Cmp.includes("## Responsive Breakpoints") &&
+      m2Cmp.includes("## Authentication UI"),
+    `status=${m2GenRes.status}, rev=${m2GenRes.json?.project?.revision}`,
+  );
+
+  const dupProjRes = await reqJson(`/api/skills/${createdProjectId}/duplicate`, { method: "POST", body: {} });
+  duplicatedProjectId = dupProjRes.json?.project?.id ?? null;
+  assert(
+    "POST /api/skills/:id/duplicate creates copy project",
+    dupProjRes.status === 200 && Boolean(duplicatedProjectId) && dupProjRes.json?.project?.slug.endsWith("-copy"),
+    `status=${dupProjRes.status}, slug=${dupProjRes.json?.project?.slug}`,
+  );
+
+  const archiveRes = await reqJson(`/api/skills/${duplicatedProjectId}/archive`, {
+    method: "POST",
+    body: { archived: true, expectedRevision: 1 },
+  });
+  assert(
+    "POST /api/skills/:id/archive archives copy project",
+    archiveRes.status === 200 && archiveRes.json?.project?.status === "archived" && archiveRes.json?.project?.revision === 2,
+    `status=${archiveRes.status}, state=${archiveRes.json?.project?.status}`,
+  );
+
+  const unarchiveRes = await reqJson(`/api/skills/${duplicatedProjectId}/archive`, {
+    method: "POST",
+    body: { archived: false, expectedRevision: 2 },
+  });
+  assert(
+    "POST /api/skills/:id/archive restores copy project",
+    unarchiveRes.status === 200 && unarchiveRes.json?.project?.status === "draft" && unarchiveRes.json?.project?.revision === 3,
+    `status=${unarchiveRes.status}, state=${unarchiveRes.json?.project?.status}`,
+  );
+
+  const restoreRes = await reqJson(`/api/skills/${createdProjectId}/snapshots/${manualSnapId}/restore`, {
+    method: "POST",
+    body: { expectedRevision: 6 },
+  });
+  assert(
+    "POST /api/skills/:id/snapshots/:snapId/restore restores baseline (rev 7)",
+    restoreRes.status === 200 && restoreRes.json?.project?.revision === 7 && restoreRes.json?.project?.status === "draft",
+    `status=${restoreRes.status}, rev=${restoreRes.json?.project?.revision}`,
+  );
+
+  const afterRestoreSnaps = await reqJson(`/api/skills/${createdProjectId}/snapshots`);
+  const hasPreRestore = (afterRestoreSnaps.json?.snapshots ?? []).some((s) => s.source === "pre-restore");
+  assert(
+    "restore creates automatic pre-restore checkpoint in live DB",
+    afterRestoreSnaps.status === 200 && hasPreRestore,
+    `hasPreRestore=${hasPreRestore}`,
+  );
+
   const logoutRes = await reqJson("/api/auth/logout", { method: "POST", body: {} });
   assert(
     "POST /api/auth/logout clears session cookies",
@@ -419,12 +552,35 @@ try {
     Boolean(anonDnaInsert.error),
     anonDnaInsert.error ? `rejected (${anonDnaInsert.error.code || anonDnaInsert.error.message})` : "ALLOWED (FAIL)",
   );
+
+  const anonSnapInsert = await anon.from("skill_snapshots").insert({
+    project_id: createdProjectId,
+    revision: 99,
+    version: "1.0.0",
+    label: "Anon Snapshot",
+    source: "manual",
+    config: {},
+    files: [],
+  });
+  assert(
+    "anon RLS insert rejected on skill_snapshots",
+    Boolean(anonSnapInsert.error),
+    anonSnapInsert.error ? `rejected (${anonSnapInsert.error.code || anonSnapInsert.error.message})` : "ALLOWED (FAIL)",
+  );
 } catch (err) {
   failed = true;
   console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
   if (server && !server.killed) server.kill();
   closeSync(logFd);
+
+  if (duplicatedProjectId) {
+    const { error: delErr } = await admin.from("skill_projects").delete().eq("id", duplicatedProjectId);
+    const { data: left, error: chkErr } = await admin.from("skill_projects").select("id").eq("id", duplicatedProjectId);
+    const ok = !delErr && !chkErr && Array.isArray(left) && left.length === 0;
+    if (!ok) cleanupFailed = true;
+    record("cleanup duplicated skill_projects row (and cascade)", ok, delErr?.message ?? chkErr?.message ?? `left=${left?.length ?? "?"}`);
+  }
 
   if (createdProjectId) {
     const { error: delErr } = await admin.from("skill_projects").delete().eq("id", createdProjectId);

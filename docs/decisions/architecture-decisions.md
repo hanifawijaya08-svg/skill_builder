@@ -15,6 +15,10 @@
 | ADR-011 | UI-05 digabung ke UI-03; alur pembuatan lima langkah | Disetujui 28 Des 2026 |
 | ADR-012 | Error validasi hanya selesai dengan memperbaiki isi lalu validasi ulang; tidak ada penandaan manual "resolved" | Disetujui 28 Des 2026 |
 | ADR-013 | Deploy M1 ke Vercel (via GitHub) dengan proteksi akses single-user Supabase Auth (server-side only, cookie HttpOnly, allowlist `ALLOWED_ADMIN_EMAIL`, fail-closed di Vercel/production; nonaktif hanya pada mode demo `DATA_BACKEND=local` non-Vercel) | Disetujui 30 Des 2026 |
+| ADR-014 | M2 mempertahankan 4 file inti paket M1 (`SKILL.md`, `references/{design-system,components,accessibility}.md`) dan memperkaya `references/components.md` hanya bila field visual M2 diisi; paket M1 tetap identik byte-for-byte | Disetujui 31 Des 2026 |
+| ADR-015 | Live Preview Engine (FSB-10) memakai komponen React deterministik + CSS custom properties dari canonical `SkillConfig` (tanpa `eval` / `dangerouslySetInnerHTML`), mendukung viewport Mobile/Tablet/Desktop, Light/Dark, dan state komponen | Disetujui 31 Des 2026 |
+| ADR-016 | Version History & Restore (UI-17, FR-008, FR-130) menambah migrasi `supabase/migrations/0002_m2_snapshots.sql` (tabel `skill_snapshots`, RLS aktif tanpa policy, grant `service_role`); setiap restore otomatis membuat checkpoint `pre-restore` | Disetujui 31 Des 2026 |
+| ADR-017 | Perluasan backward-compatible `schema/skill-config.schema.json` (dan salinan runtime `lib/skill-config.schema.json`): `schemaVersion` tetap `"1"`, `project.builderMode` menjadi `["guided", "visual"]`, dan menambah objek opsional `layout`, `components`, `responsive`, `authUi` | Disetujui 31 Des 2026 |
 
 ## Decision template
 - ID:

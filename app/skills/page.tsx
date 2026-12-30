@@ -2,13 +2,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { useLoad } from "@/lib/client";
+import { Alert, Field, formatDate, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { api, useLoad } from "@/lib/client";
 import { CATEGORIES } from "@/lib/constants";
-import { Field, formatDate, Loading, PageHeader, StatusBadge } from "@/components/ui";
-import type { ProjectRow } from "@/lib/types";
+import type { ProjectDetail, ProjectRow } from "@/lib/types";
 
 const PAGE_SIZE = 20;
-const STATUSES = ["all", "draft", "validated", "exported"];
+const STATUSES = ["all", "draft", "validated", "exported", "archived"];
 
 function MySkills() {
   const params = useSearchParams();
@@ -18,6 +18,8 @@ function MySkills() {
   const [status, setStatus] = useState(STATUSES.includes(params.get("status") ?? "") ? params.get("status")! : "all");
   const [sort, setSort] = useState(params.get("sort") === "name_asc" ? "name_asc" : "updated_desc");
   const [page, setPage] = useState(Math.max(1, Number(params.get("page")) || 1));
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string>();
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(q), 300);
@@ -34,7 +36,7 @@ function MySkills() {
 
   const needle = query.trim().toLowerCase();
   const matches = (data?.skills ?? [])
-    .filter((s) => (status === "all" || s.status === status) && `${s.display_name} ${s.description} ${s.tags.join(" ")}`.toLowerCase().includes(needle))
+    .filter((s) => (status === "all" ? s.status !== "archived" : s.status === status) && `${s.display_name} ${s.description} ${s.tags.join(" ")}`.toLowerCase().includes(needle))
     .sort((a, b) => (sort === "name_asc" ? a.display_name.localeCompare(b.display_name) || a.id.localeCompare(b.id) : 0));
   const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -42,11 +44,40 @@ function MySkills() {
   const category = (value: string) => CATEGORIES.find(([v]) => v === value)?.[1] ?? value;
   const clear = () => { setQ(""); setQuery(""); setStatus("all"); setSort("updated_desc"); setPage(1); };
 
+  async function duplicate(s: ProjectRow) {
+    setBusyId(s.id);
+    setActionError(undefined);
+    try {
+      await api<ProjectDetail>(`/api/skills/${s.id}/duplicate`, "POST", {});
+      reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function toggleArchive(s: ProjectRow) {
+    const archiving = s.status !== "archived";
+    if (archiving && !confirm(`Archive "${s.display_name}"? It will be hidden from active views until restored.`)) return;
+    setBusyId(s.id);
+    setActionError(undefined);
+    try {
+      await api<ProjectDetail>(`/api/skills/${s.id}/archive`, "POST", { archived: archiving, expectedRevision: s.revision });
+      reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader title="My Skills" description="Manage and continue your skill projects.">
         <Link className="btn btn-primary" href="/skills/new">Create New Skill</Link>
       </PageHeader>
+      {actionError && <Alert>{actionError}</Alert>}
       {!data ? <Loading error={error} retry={reload} /> : !data.skills.length ? (
         <div className="card"><p className="mb-3 font-semibold">No skills yet</p><Link className="btn btn-primary" href="/skills/new">Create First Skill</Link></div>
       ) : (
@@ -73,7 +104,15 @@ function MySkills() {
                         <td className="px-4 py-3">Antigravity</td>
                         <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
                         <td className="px-4 py-3">{formatDate(s.updated_at)}</td>
-                        <td className="px-4 py-3"><Link className="btn btn-secondary" href={`/skills/${s.id}`} aria-label={`Open ${s.display_name}`}>Open</Link></td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-2">
+                            <Link className="btn btn-secondary" href={`/skills/${s.id}`} aria-label={`Open ${s.display_name}`}>Open</Link>
+                            <button type="button" className="btn btn-secondary" disabled={busyId === s.id} onClick={() => duplicate(s)} aria-label={`Duplicate ${s.display_name}`}>Duplicate</button>
+                            <button type="button" className="btn btn-secondary" disabled={busyId === s.id} onClick={() => toggleArchive(s)} aria-label={`${s.status === "archived" ? "Restore" : "Archive"} ${s.display_name}`}>
+                              {s.status === "archived" ? "Restore" : "Archive"}
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -85,7 +124,13 @@ function MySkills() {
                     <div className="flex items-start justify-between gap-2"><p className="font-semibold">{s.display_name}</p><StatusBadge status={s.status} /></div>
                     <p className="line-clamp-2 text-sm text-muted">{s.description}</p>
                     <p className="text-xs text-muted">{category(s.category)} · {formatDate(s.updated_at)}</p>
-                    <Link className="btn btn-secondary" href={`/skills/${s.id}`} aria-label={`Open ${s.display_name}`}>Open</Link>
+                    <div className="flex flex-wrap gap-2">
+                      <Link className="btn btn-secondary" href={`/skills/${s.id}`} aria-label={`Open ${s.display_name}`}>Open</Link>
+                      <button type="button" className="btn btn-secondary" disabled={busyId === s.id} onClick={() => duplicate(s)} aria-label={`Duplicate ${s.display_name}`}>Duplicate</button>
+                      <button type="button" className="btn btn-secondary" disabled={busyId === s.id} onClick={() => toggleArchive(s)} aria-label={`${s.status === "archived" ? "Restore" : "Archive"} ${s.display_name}`}>
+                        {s.status === "archived" ? "Restore" : "Archive"}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
