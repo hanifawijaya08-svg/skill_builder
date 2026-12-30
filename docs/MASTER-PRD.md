@@ -49,7 +49,7 @@ Membuat, mengelola, mengonfigurasi Design DNA, menghasilkan instruksi skill, men
 FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokumen terkait.
 
 ## Risiko / terbuka
-- Format frontmatter dan lokasi instalasi sudah dicocokkan dengan dokumentasi (lihat [Configuration Schema](10-configuration-schema.md)) dan **uji jalan otomatis di Antigravity (`agy 1.6.1`) lulus pada 2026-12-29** (lihat [Acceptance & Testing](09-acceptance-testing.md)); uji slash command `/modern-frontend-designer` manual dan uji Supabase live masih tersisa.
+- Format frontmatter dan lokasi instalasi sudah dicocokkan dengan dokumentasi (lihat [Configuration Schema](10-configuration-schema.md)); **uji jalan otomatis di Antigravity (`agy 1.6.1`) lulus pada 2026-12-29** dan **uji migrasi, RLS, serta siklus API Supabase live lulus pada 2026-12-30 (35/35 checks)** (lihat [Acceptance & Testing](09-acceptance-testing.md)). Hanya uji slash command `/modern-frontend-designer` manual di UI chat yang tersisa sebagai opsi.
 - Multi-user, tenancy, AI provider, keamanan preview M2+, dan kebijakan retensi belum dirinci.
 - Spesifikasi layar UI-12–UI-25 dan AI Architecture v1.5 masih template (M2–M4).
 
@@ -66,7 +66,7 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 
 ## Project Development Status
 
-**Tanggal baseline:** 28 Desember 2026 (diperbarui 29 Desember 2026). Implementasi M1 telah diekstrak ke repositori Git, diverifikasi otomatis, dan lulus runtime smoke test Antigravity (`agy 1.6.1`); gate tersisa adalah uji Supabase live (serta opsi uji manual `/modern-frontend-designer` di chat UI).
+**Tanggal baseline:** 28 Desember 2026 (diperbarui 30 Desember 2026). Release gate M1 telah tercapai: implementasi diekstrak ke repositori Git, diverifikasi otomatis, lulus runtime smoke test Antigravity (`agy 1.6.1`), dan lulus uji migrasi, RLS, serta siklus penuh API di **Supabase live** (`35/35 checks`).
 
 | Area | Status dokumentasi | Status implementasi | Next action |
 |---|---|---|---|
@@ -75,10 +75,10 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 | User Journey v1.2 | Draft terkonsolidasi | In Review | Review alur M1 |
 | UI/UX v1.3 — Application Shell | Draft awal | In Review | Review UI-01–UI-11 (M1) |
 | Global Design System v1.3 | Draft awal | In Review | Review tokens, kontras, dan shell |
-| Database v1.4 | Draft M1 | In Review | Uji `0001_init.sql` di proyek Supabase live |
+| Database v1.4 | Draft M1 | Done | Siapkan proteksi akses sebelum deploy / M2 |
 | AI Architecture v1.5 | Template | Not Started | Definisikan adapter & approval (M4) |
 | Technical Blueprint v1.6 | Draft M1 | In Review | Tentukan perlindungan akses sebelum deploy |
-| Acceptance & Testing v1.7 | Draft M1 | In Review | Uji Supabase live (dan opsional `/modern-frontend-designer` di UI chat) |
+| Acceptance & Testing v1.7 | Draft M1 | Done | Opsional: uji `/modern-frontend-designer` di UI chat; lanjut M2 |
 
 **Status yang digunakan:** Not Started, In Progress, Blocked, In Review, Done, Not Verified. Ubah ke **Done** hanya dengan bukti implementasi dan pengujian; catat tanggal, pemilik, dan tautan commit/hasil tes saat tersedia.
 
@@ -86,7 +86,7 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 
 | Milestone | Scope | Status | Progress terverifikasi | Exit criteria |
 |---|---|---|---|---|
-| M1 | Project, Design DNA, instruction generator/editor, validator, ZIP | In Review | Typecheck, lint, Vitest + PGlite, build, sample ZIP SHA-256, Playwright E2E (termasuk dialog diff regenerasi), dan runtime smoke test Antigravity (`agy 1.6.1`) lulus | Uji Supabase live selesai (plus opsional uji `/modern-frontend-designer` di UI chat) |
+| M1 | Project, Design DNA, instruction generator/editor, validator, ZIP | Done | Typecheck, lint, Vitest + PGlite, build, sample ZIP SHA-256, Playwright E2E (termasuk dialog diff regenerasi), runtime smoke test Antigravity (`agy 1.6.1`), dan uji Supabase live (`npm run test:supabase-live`, 35/35 checks) lulus | Terpenuhi (uji otomatis, Antigravity runtime, dan Supabase live lulus; `/modern-frontend-designer` UI chat bersifat opsional) |
 | M2 | Visual editor, auth UI, layout, components, responsive, preview, versions | Not Started | Belum dinilai | Preview konsisten dengan schema; UX diuji |
 | M3 | Motion, embeds, templates, import | Not Started | Belum dinilai | Sandbox/allowlist dan import aman diuji |
 | M4 | AI generation, image reference, refinement | Not Started | Belum dinilai | Proposal tervalidasi dan persetujuan pengguna diuji |
@@ -99,6 +99,7 @@ FR-001–FR-132; NFR-001–NFR-010; UX-001–UX-008. ID stabil, detail di dokume
 |---|---|---|---|---|---|---|
 | 2026-12-29 | M1 | FR-001–005, FR-009, FR-011–019, FR-100–122, FR-123, FR-126–127, FR-130 | Repo Git diinisialisasi; quick fixes M1 (dialog diff regenerasi, runner E2E lintas platform + exit code, config root Next.js, ESLint) | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`, SHA-256 sample ZIP identik | Tim / User | In Review |
 | 2026-12-29 | M1 | FR-100–102, FR-107, FR-121 | Runtime smoke test paket `modern-frontend-designer` v1.0.0 di Google Antigravity (`agy 1.6.1`) | Auto-discovery, trigger deskripsi, 3 file referensi, dan *Custom instructions* (`Using modern-frontend-designer.`) lulus via subagent `c89aea2d-d0bd-4e30-8a14-e395736355d6` | Tim / User | In Review |
+| 2026-12-30 | M1 | FR-001–005, FR-011–019, FR-100–122, FR-126, FR-130, NFR | Verifikasi migrasi `0001_init.sql`, isolasi RLS `anon`, dan siklus API penuh pada Supabase live (`tests/supabase-live.mjs`) | `npm run test:supabase-live` lulus 35/35 checks; `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` lulus | Tim / User | Done |
 
 ## Requirement Traceability Index
 

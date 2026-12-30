@@ -1,8 +1,8 @@
 # 09 — Acceptance & Testing v1.7 (M1)
 
-**Status:** In Review (pengujian otomatis dan runtime smoke test Antigravity lulus; menunggu uji Supabase live).
+**Status:** Done (M1 release gate tercapai pada 2026-12-30).
 
-## Hasil eksekusi terbaru (2026-12-29)
+## Hasil eksekusi terbaru (2026-12-29 – 2026-12-30)
 - **Typecheck (`npm run typecheck`):** Lulus (`tsc --noEmit`, 0 error).
 - **Lint (`npm run lint`):** Lulus (ESLint flat config Next.js 16).
 - **Unit & Integrasi (`npm test`):** Lulus (Vitest: generator, validator 18 aturan, lifecycle service, YAML escaping, mock adapter Supabase, migrasi `0001_init.sql` pada PostgreSQL via PGlite termasuk uji RLS role `anon`).
@@ -10,10 +10,10 @@
 - **Reproducibility sample ZIP:** `tests/sample.test.ts` menghasilkan SHA-256 identik dengan arsip `Contoh_Skill_modern-frontend-designer.zip`.
 - **E2E Browser (`npm run test:e2e`):** Lulus lewat runner lintas platform `tests/e2e/run.mjs` (mencakup alur 5 langkah, dialog diff regenerasi, keamanan XSS/CSRF/traversal, responsif 320–1440px, aksesibilitas keyboard/focus trap).
 - **Runtime Smoke Test Antigravity (`agy 1.6.1`):** Lulus (auto-discovery `.agents/skills/modern-frontend-designer/`, trigger otomatis berdasarkan deskripsi, pembacaan 3 file referensi, dan output baris *Custom instructions* persis `Using modern-frontend-designer.`).
+- **Supabase Live (`npm run test:supabase-live`, 2026-12-30):** Lulus **35/35 checks** — 7 tabel terjangkau via `service_role`, server Next.js produksi berjalan dengan backend Supabase (port `3101`), siklus penuh API (Design DNA versioning v1→v2, create/update project, duplicate slug `409 SLUG_TAKEN`, stale revision conflict `409 REVISION_CONFLICT`, generate 4 file, custom instructions tersimpan, export diblokir sebelum validasi `409 NOT_VALIDATED`, validasi 18/18 dengan `0` error, export snapshot `2536` bytes & download ZIP dengan SHA-256 cocok), isolasi RLS `anon` (`0` baris terlihat di ketujuh tabel + `INSERT` ditolak kode `42501` pada `skill_projects` dan `design_dna`), serta cleanup menyisakan `0` baris uji.
 
-**Gate manual tersisa:**
-1. Uji migrasi dan koneksi terhadap proyek **Supabase live**.
-2. *(Opsional)* Uji pintasan slash `/modern-frontend-designer` yang diketik pengguna langsung di UI chat Antigravity.
+**Tindak lanjut opsional (bukan release blocker M1):**
+1. *(Opsional)* Uji pintasan slash `/modern-frontend-designer` yang diketik pengguna langsung di UI chat Antigravity.
 
 ## M1 acceptance scenarios
 | TC | Requirement | Skenario | Hasil yang diharapkan |

@@ -1,6 +1,6 @@
 # 06 — Database & Data Schema v1.4 (M1)
 
-**Status:** Diuji di PostgreSQL (PGlite); belum di Supabase. Versi lengkap (trigger `updated_at`, grant `service_role`) ada di `supabase/migrations/0001_init.sql` pada aplikasi.
+**Status:** Terverifikasi pada PostgreSQL (PGlite) dan **Supabase live (2026-12-30)** — migrasi `supabase/migrations/0001_init.sql` berjalan idempoten, 7 tabel dengan RLS aktif, `anon` ditolak membaca/menulis (`rows=0` dan error `42501`), serta siklus penuh via `service_role` lulus (`npm run test:supabase-live`, 35/35 checks).
 
 ## Scope dan keputusan
 Supabase PostgreSQL. M1 satu pengguna tanpa login (ADR-010). Browser tidak mengakses database langsung: hanya server Next.js, memakai service role key yang tidak pernah dikirim ke client. RLS diaktifkan di semua tabel **tanpa policy**, sehingga anon dan authenticated tidak mendapat akses apa pun.
