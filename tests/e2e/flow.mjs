@@ -439,12 +439,25 @@ try {
   await page.getByLabel("Testing strategy preview").waitFor();
   check("template library filters Testing templates and opens Strategy Studio", true);
 
+  // User Guide (/guide) menu in sidebar
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "User Guide" }).click();
+  await page.waitForURL("**/guide");
+  await page.getByRole("heading", { name: "Panduan Penggunaan", exact: true }).waitFor();
+  await page.getByLabel("Cari panduan menu atau fitur").fill("Auto-Fix");
+  const guideFilteredOk =
+    (await page.getByRole("heading", { name: /Visual Studio/i }).isVisible()) &&
+    (await page.getByRole("link", { name: /Buka AI Settings/i }).count()) === 0;
+  await btn("Reset Filter").click();
+  await page.getByRole("group", { name: "Kategori panduan" }).getByRole("button", { name: "Instalasi & FAQ", exact: true }).click();
+  const guideInstallOk = await page.getByText(".agents/skills/<slug>/").first().isVisible();
+  check("sidebar User Guide covers menus, filters by keyword and shows install guide", guideFilteredOk && guideInstallOk);
+
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
   const traversal = await page.request.put(`${BASE}/api/skills/${id}/files/..%2F..%2Fpackage.json`, { data: { content: "x", expectedRevision: 1 } });
   check("cross-site, non-JSON and traversal writes refused", cross.status() === 403 && plain.status() === 415 && traversal.status() >= 400, `${cross.status()} ${plain.status()} ${traversal.status()}`);
 
-  const paths = ["/dashboard", "/skills", "/templates", "/skills/import", "/settings/ai", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "ai", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
+  const paths = ["/dashboard", "/skills", "/templates", "/skills/import", "/settings/ai", "/guide", "/skills/new", "/skills/new/details", "/design-dna", "/design-dna/new", "/validation", ...["details", "design", "visual", "ai", "rules", "instructions", "validate", "export", "versions"].map((s) => `/skills/${id}/${s}`)];
   const overflow = [];
   for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });

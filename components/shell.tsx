@@ -12,6 +12,7 @@ const NAV = [
   ["/design-dna", "Design DNA"],
   ["/validation", "Validation Center"],
   ["/settings/ai", "AI Settings"],
+  ["/guide", "User Guide"],
 ] as const;
 
 type SessionInfo = { authEnabled: boolean; authenticated: boolean; email: string | null };
@@ -60,7 +61,7 @@ function SessionBar({ session }: { session: SessionInfo | null }) {
 const Brand = () => (
   <div className="flex h-16 flex-col justify-center border-b border-line px-5">
     <span className="font-bold">Skill Builder</span>
-    <span className="text-xs text-muted">Frontend · M4</span>
+    <span className="text-xs text-muted">Frontend &amp; QA · M4</span>
   </div>
 );
 
