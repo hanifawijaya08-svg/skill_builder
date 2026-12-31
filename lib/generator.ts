@@ -43,6 +43,13 @@ ${bullets(r.guardrails, "No extra guardrails selected.")}
 function designSystem(c: SkillConfig): string {
   const d = c.designDna;
   const roles = Object.entries(COLOR_ROLES) as [keyof typeof COLOR_ROLES, string][];
+  const dark = d.darkColors;
+  const darkSections = dark
+    ? `\n\n## Dark color tokens\n| Role | CSS variable | Value |\n|---|---|---|\n${roles.map(([key, name]) => `| ${name} | \`--color-${name}\` | \`${dark[key]}\` |`).join("\n")}\n\n## Measured dark contrast\n| Pair | Ratio | Text AA (4.5:1) |\n|---|---|---|\n${textPairs(dark).map((x) => `| ${x.label} | ${x.ratio.toFixed(2)}:1 | ${x.ratio >= 4.5 ? "Passes" : "Fails"} |`).join("\n")}`
+    : "";
+  const darkCss = dark
+    ? `\n\n[data-theme="dark"],\n.dark {\n${roles.map(([key, name]) => `  --color-${name}: ${dark[key]};`).join("\n")}\n}`
+    : "";
   return `# Design System: ${oneLine(d.name)}
 
 ## Color tokens
@@ -53,7 +60,7 @@ ${roles.map(([key, name]) => `| ${name} | \`--color-${name}\` | \`${d.colors[key
 ## Measured contrast
 | Pair | Ratio | Text AA (4.5:1) |
 |---|---|---|
-${textPairs(d.colors).map((x) => `| ${x.label} | ${x.ratio.toFixed(2)}:1 | ${x.ratio >= 4.5 ? "Passes" : "Fails"} |`).join("\n")}
+${textPairs(d.colors).map((x) => `| ${x.label} | ${x.ratio.toFixed(2)}:1 | ${x.ratio >= 4.5 ? "Passes" : "Fails"} |`).join("\n")}${darkSections}
 
 ## Typography
 - Interface font: ${oneLine(d.typography.fontFamily)}
@@ -84,7 +91,7 @@ ${roles.map(([key, name]) => `  --color-${name}: ${d.colors[key]};`).join("\n")}
   --radius: ${d.radius.default}px;
   --radius-lg: ${d.radius.lg}px;
   --shadow: ${SHADOWS[d.shadow.style]};
-}
+}${darkCss}
 \`\`\``;
 }
 

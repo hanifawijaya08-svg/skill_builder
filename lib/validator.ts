@@ -66,7 +66,15 @@ export function validatePackage(config: SkillConfig, files: FileMap): Finding[] 
   const tokenErrors = configErrors(config, { draft: true }).filter((e) => e.path.startsWith("designDna"));
   check("DNA-001", "error", "Design DNA values are valid", "Correct the values in the Design DNA editor.",
     tokenErrors.length > 0 && bad(tokenErrors.map((e) => `${e.path} ${e.message}`).join("; ")));
-  const low = tokenErrors.length ? [] : textPairs(config.designDna.colors).filter((p) => p.ratio < 4.5);
+  const allPairs = tokenErrors.length
+    ? []
+    : [
+        ...textPairs(config.designDna.colors),
+        ...(config.designDna.darkColors
+          ? textPairs(config.designDna.darkColors).map((p) => ({ ...p, label: `Dark · ${p.label}` }))
+          : []),
+      ];
+  const low = allPairs.filter((p) => p.ratio < 4.5);
   check("DNA-002", "warning", "Text contrast is at least 4.5:1", "Adjust the colors in the Design DNA editor, then regenerate.",
     low.length > 0 && bad(low.map((p) => `${p.label}: ${p.ratio.toFixed(2)}:1`).join("; "), "references/design-system.md"));
   let rawHex: Problem | null = null;

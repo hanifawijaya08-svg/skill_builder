@@ -4,6 +4,7 @@ export type DesignDna = {
   sourceDnaId?: string;
   sourceDnaVersion?: number;
   colors: Colors;
+  darkColors?: Colors;
   typography: { fontFamily: string; monoFontFamily: string; baseSize: number; headingWeight: number };
   spacing: { baseUnit: number; scale: number[] };
   radius: { sm: number; default: number; lg: number };

@@ -4,8 +4,8 @@ import { resolvedVisual } from "@/lib/visual-defaults";
 import type { SkillConfig } from "@/lib/types";
 
 export type PreviewFocus = "overview" | "components" | "layout" | "auth" | "motion" | "embeds";
+export type PreviewTheme = "light" | "dark";
 type Viewport = "mobile" | "tablet" | "desktop";
-type Theme = "light" | "dark";
 type ComponentState = "default" | "hover" | "focus" | "disabled" | "loading";
 
 const SHADOW_MAP = {
@@ -21,13 +21,17 @@ export function LivePreview({
   config,
   focus: controlledFocus,
   onFocusChange,
+  theme: controlledTheme,
+  onThemeChange,
 }: {
   config: SkillConfig;
   focus?: PreviewFocus;
   onFocusChange?: (f: PreviewFocus) => void;
+  theme?: PreviewTheme;
+  onThemeChange?: (t: PreviewTheme) => void;
 }) {
   const [viewport, setViewport] = useState<Viewport>("desktop");
-  const [theme, setTheme] = useState<Theme>("light");
+  const [internalTheme, setInternalTheme] = useState<PreviewTheme>("light");
   const [internalFocus, setInternalFocus] = useState<PreviewFocus>("overview");
   const [state, setState] = useState<ComponentState>("default");
   const [replayKey, setReplayKey] = useState(0);
@@ -39,6 +43,11 @@ export function LivePreview({
     setInternalFocus(next);
     onFocusChange?.(next);
   };
+  const theme = controlledTheme ?? internalTheme;
+  const setTheme = (next: PreviewTheme) => {
+    setInternalTheme(next);
+    onThemeChange?.(next);
+  };
 
   const d = config.designDna;
   const v = resolvedVisual(config);
@@ -47,7 +56,9 @@ export function LivePreview({
   const resp = v.responsive;
 
   const palette = theme === "dark"
-    ? { canvas: "#0B1120", surface: "#131C2E", text: "#F1F5F9", secondary: "#94A3B8", border: "#26344D", primary: d.colors.primary, onPrimary: d.colors.onPrimary }
+    ? d.darkColors
+      ? { ...d.darkColors, border: "#26344D" }
+      : { canvas: "#0B1120", surface: "#131C2E", text: "#F1F5F9", secondary: "#94A3B8", border: "#26344D", primary: d.colors.primary, onPrimary: d.colors.onPrimary }
     : { canvas: d.colors.canvas, surface: d.colors.surface, text: d.colors.text, secondary: d.colors.secondary, border: "#CBD5E1", primary: d.colors.primary, onPrimary: d.colors.onPrimary };
 
   const basePad = DENSITY_PAD[d.density];

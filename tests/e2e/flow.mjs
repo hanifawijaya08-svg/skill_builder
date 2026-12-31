@@ -162,6 +162,18 @@ try {
   );
   await shot("visual-workspace");
 
+  // Auto-Fix Contrast (HSL binary search) & Dual Light/Dark color tokens
+  await btn("Dark Palette").click();
+  await btn("Enable & Generate Dark Palette").click();
+  await page.getByText("WCAG AA passing").first().waitFor();
+  const darkPreviewSynced = (await page.getByRole("group", { name: "Preview theme" }).getByRole("button", { name: "Dark", exact: true }).getAttribute("aria-pressed")) === "true";
+  await btn("Light Palette").click();
+  await page.getByRole("button", { name: "Auto-Fix Contrast", exact: true }).waitFor();
+  await btn("Auto-Fix Contrast").click();
+  await page.getByText("WCAG AA passing").first().waitFor();
+  await saved();
+  check("dual Light/Dark palette generator and 1-click Auto-Fix Contrast pass WCAG AA", darkPreviewSynced);
+
   // M2b: Interactive Layout, Components & Responsive designers + persistence + enriched generation
   await page.getByRole("tab", { name: "Layout", exact: true }).click();
   await page.getByLabel("Layout template").selectOption("top-nav");

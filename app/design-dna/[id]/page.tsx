@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert, Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { api, type RequestError, useLoad, useUnsavedWarning } from "@/lib/client";
-import { textPairs } from "@/lib/contrast";
+import { autoFixColors, generateDarkPalette, textPairs } from "@/lib/contrast";
 import type { Colors, DesignDna, DnaEntry } from "@/lib/types";
 
 const COLOR_FIELDS: [keyof Colors, string][] = [["canvas", "Canvas"], ["surface", "Surface"], ["primary", "Primary"], ["onPrimary", "On primary"], ["secondary", "Secondary text"], ["text", "Primary text"]];
@@ -46,6 +46,9 @@ export default function DnaEditor() {
   const validColors = COLOR_FIELDS.every(([k]) => HEX.test(c[k]));
   const pairs = validColors ? textPairs(c) : [];
   const low = pairs.filter((p) => p.ratio < 4.5);
+  const dc = dna.darkColors;
+  const validDark = Boolean(dc && COLOR_FIELDS.every(([k]) => HEX.test(dc[k])));
+  const darkLow = dc && validDark ? textPairs(dc).filter((p) => p.ratio < 4.5) : [];
   const fieldError = (path: string) => failure?.fields.find((f) => f.path.startsWith(`designDna.${path}`))?.message;
   const libraryUrl = skill ? `/skills/${skill}/design` : "/design-dna";
 
@@ -80,7 +83,18 @@ export default function DnaEditor() {
         <div className="flex flex-col gap-4">
           <section className="card">{text("DNA Name", dna.name, (name) => set({ name }), "name")}</section>
           <section className="card grid gap-4 sm:grid-cols-2">
-            <h2 className="font-semibold sm:col-span-2">Color Roles</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+              <h2 className="font-semibold">Color Roles</h2>
+              {validColors && low.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary min-h-8 px-3 py-1 text-xs"
+                  onClick={() => set({ colors: autoFixColors(c, 4.5).colors })}
+                >
+                  Auto-Fix Contrast
+                </button>
+              )}
+            </div>
             {COLOR_FIELDS.map(([key, label]) => (
               <Field key={key} label={label} error={HEX.test(c[key]) ? undefined : "Use #RRGGBB."}>
                 {(p) => (
@@ -91,6 +105,67 @@ export default function DnaEditor() {
                 )}
               </Field>
             ))}
+          </section>
+          <section className="card grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+              <h2 className="font-semibold">Dark Palette (Optional)</h2>
+              {dc && (
+                <Badge tone={validDark && darkLow.length === 0 ? "success" : "warning"}>
+                  {validDark ? (darkLow.length ? `${darkLow.length} warning(s)` : "WCAG AA passing") : "Invalid hex"}
+                </Badge>
+              )}
+            </div>
+            {!dc ? (
+              <div className="flex flex-col gap-3 sm:col-span-2">
+                <p className="text-xs text-muted">Add a companion dark color set so exported CSS and design-system docs cover both Light and Dark modes.</p>
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs"
+                    disabled={!validColors}
+                    onClick={() => set({ darkColors: generateDarkPalette(c) })}
+                  >
+                    Enable &amp; Generate Dark Palette
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {validDark && darkLow.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      className="btn btn-secondary min-h-8 px-3 py-1 text-xs"
+                      onClick={() => set({ darkColors: autoFixColors(dc, 4.5).colors })}
+                    >
+                      Auto-Fix Dark Contrast
+                    </button>
+                  </div>
+                )}
+                {COLOR_FIELDS.map(([key, label]) => (
+                  <Field key={`dark-${key}`} label={`Dark ${label}`} error={HEX.test(dc[key]) ? undefined : "Use #RRGGBB."}>
+                    {(p) => (
+                      <span className="flex gap-2">
+                        <input type="color" aria-label={`Dark ${label} picker`} className="h-11 w-12 shrink-0 rounded-lg border border-field" value={HEX.test(dc[key]) ? dc[key] : "#000000"} onChange={(e) => set({ darkColors: { ...dc, [key]: e.target.value.toUpperCase() } })} />
+                        <input {...p} className="input font-mono" maxLength={7} value={dc[key]} onChange={(e) => set({ darkColors: { ...dc, [key]: e.target.value } })} />
+                      </span>
+                    )}
+                  </Field>
+                ))}
+                <div className="flex flex-wrap gap-2 sm:col-span-2">
+                  <button type="button" className="btn btn-secondary text-xs" disabled={!validColors} onClick={() => set({ darkColors: generateDarkPalette(c) })}>
+                    Regenerate from Light
+                  </button>
+                  <button type="button" className="btn btn-secondary text-xs" onClick={() => {
+                    const next = { ...dna };
+                    delete next.darkColors;
+                    setDna(next);
+                  }}>
+                    Remove Dark Palette
+                  </button>
+                </div>
+              </>
+            )}
           </section>
           <section className="card grid gap-4 sm:grid-cols-2">
             <h2 className="font-semibold sm:col-span-2">Typography</h2>

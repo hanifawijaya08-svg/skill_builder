@@ -31,19 +31,8 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "sourceDnaId": { "type": "string" },
         "sourceDnaVersion": { "type": "integer", "minimum": 1 },
-        "colors": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["canvas", "surface", "primary", "onPrimary", "secondary", "text"],
-          "properties": {
-            "canvas": { "$ref": "#/$defs/hex" },
-            "surface": { "$ref": "#/$defs/hex" },
-            "primary": { "$ref": "#/$defs/hex" },
-            "onPrimary": { "$ref": "#/$defs/hex" },
-            "secondary": { "$ref": "#/$defs/hex" },
-            "text": { "$ref": "#/$defs/hex" }
-          }
-        },
+        "colors": { "$ref": "#/$defs/colorSet" },
+        "darkColors": { "$ref": "#/$defs/colorSet" },
         "typography": {
           "type": "object",
           "additionalProperties": false,
@@ -233,5 +222,20 @@
       }
     }
   },
-  "$defs": { "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } }
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "colorSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canvas", "surface", "primary", "onPrimary", "secondary", "text"],
+      "properties": {
+        "canvas": { "$ref": "#/$defs/hex" },
+        "surface": { "$ref": "#/$defs/hex" },
+        "primary": { "$ref": "#/$defs/hex" },
+        "onPrimary": { "$ref": "#/$defs/hex" },
+        "secondary": { "$ref": "#/$defs/hex" },
+        "text": { "$ref": "#/$defs/hex" }
+      }
+    }
+  }
 }

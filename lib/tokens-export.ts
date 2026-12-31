@@ -10,6 +10,7 @@ export function designTokensJson(dna: DesignDna): string {
   const payload = {
     name: dna.name,
     colors: dna.colors,
+    ...(dna.darkColors ? { darkColors: dna.darkColors } : {}),
     typography: dna.typography,
     spacing: dna.spacing,
     radius: dna.radius,
@@ -44,5 +45,19 @@ export function designTokensCss(dna: DesignDna): string {
     `  --motion-easing: ${dna.motion?.easing ?? "ease-out"};`,
     "}",
   ];
+  if (dna.darkColors) {
+    lines.push(
+      "",
+      '[data-theme="dark"],',
+      ".dark {",
+      `  --color-canvas: ${dna.darkColors.canvas};`,
+      `  --color-surface: ${dna.darkColors.surface};`,
+      `  --color-primary: ${dna.darkColors.primary};`,
+      `  --color-on-primary: ${dna.darkColors.onPrimary};`,
+      `  --color-text-secondary: ${dna.darkColors.secondary};`,
+      `  --color-text: ${dna.darkColors.text};`,
+      "}",
+    );
+  }
   return `${lines.join("\n")}\n`;
 }
