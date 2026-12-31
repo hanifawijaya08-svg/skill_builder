@@ -192,6 +192,8 @@ export type AiProviderStatus = {
   configured: boolean;
   source: AiKeySource;
   keyHint: string | null;
+  keyUrl: string | null;
+  keyNote: string | null;
   models: string[];
   description: string;
 };

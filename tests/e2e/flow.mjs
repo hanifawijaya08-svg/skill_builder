@@ -323,6 +323,15 @@ try {
   await page.goto(`${BASE}/settings/ai`);
   await page.getByRole("heading", { name: "Built-in Heuristic", exact: true }).waitFor();
   await page.getByRole("group", { name: "AI providers" }).getByRole("button", { name: /Google Gemini/i }).click();
+  const geminiVaultLink = page.getByRole("link", { name: "Get API Key ↗" });
+  const geminiBannerLink = page.getByRole("link", { name: "Get Google Gemini API Key ↗" });
+  const geminiHrefOk =
+    (await geminiVaultLink.getAttribute("href")) === "https://aistudio.google.com/apikey" &&
+    (await geminiVaultLink.getAttribute("target")) === "_blank" &&
+    (await geminiVaultLink.getAttribute("rel"))?.includes("noopener") &&
+    (await geminiVaultLink.getAttribute("rel"))?.includes("noreferrer") &&
+    (await geminiBannerLink.getAttribute("href")) === "https://aistudio.google.com/apikey";
+
   await page.getByLabel("API key for Google Gemini").fill("AIzaSyTestKey1234567890");
   await btn("Save Encrypted Key").click();
   await page.getByText("AIza••••7890").first().waitFor();
@@ -330,7 +339,11 @@ try {
   await btn("Remove Saved Key").click();
   await page.getByText(/Removed saved API key/i).waitFor();
 
+  await page.getByRole("group", { name: "AI providers" }).getByRole("button", { name: /Groq/i }).click();
+  const groqHrefOk = (await page.getByRole("link", { name: "Get API Key ↗" }).getAttribute("href")) === "https://console.groq.com/keys";
+
   await page.getByRole("group", { name: "AI providers" }).getByRole("button", { name: /Built-in Heuristic/i }).click();
+  const noBuiltinKeyLink = (await page.getByRole("link", { name: /Get .*API Key/i }).count()) === 0;
   const rateInput = page.getByLabel("Max requests per hour");
   await rateInput.fill("");
   const rateCleared = (await rateInput.inputValue()) === "";
@@ -340,7 +353,10 @@ try {
   await page.getByText("Saved AI provider settings.").waitFor();
   await btn("Test Connection").click();
   await page.getByText("Built-in Heuristic engine is ready.").waitFor();
-  check("AI provider settings vault, clearable rate input, card selection and test connection work", keyNotLeaked && rateCleared);
+  check(
+    "AI provider settings vault, get-key links, clearable rate input, card selection and test connection work",
+    keyNotLeaked && rateCleared && geminiHrefOk && groqHrefOk && noBuiltinKeyLink,
+  );
 
   await page.goto(`${BASE}/skills/${id}/ai`);
   const syncedVariants = await page.getByLabel("Variants to generate").inputValue();

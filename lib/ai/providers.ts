@@ -6,34 +6,47 @@ export const MAX_AI_IMAGE_BYTES = 2 * 1024 * 1024;
 const AI_TIMEOUT_MS = 25_000;
 const TEST_TIMEOUT_MS = 10_000;
 
-export const PROVIDER_CATALOG: Record<AiProviderId, { label: string; envVar: string | null; models: string[]; description: string }> = {
+export const PROVIDER_CATALOG: Record<
+  AiProviderId,
+  { label: string; envVar: string | null; keyUrl: string | null; keyNote: string | null; models: string[]; description: string }
+> = {
   builtin: {
     label: "Built-in Heuristic",
     envVar: null,
+    keyUrl: null,
+    keyNote: null,
     models: ["heuristic-v1"],
     description: "Deterministic WCAG AA-checked generator running locally on the server with zero API keys.",
   },
   gemini: {
     label: "Google Gemini",
     envVar: "GEMINI_API_KEY",
+    keyUrl: "https://aistudio.google.com/apikey",
+    keyNote: "Free tier available on Google AI Studio.",
     models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
     description: "Uses Google Gemini REST API via x-goog-api-key header.",
   },
   openai: {
     label: "OpenAI",
     envVar: "OPENAI_API_KEY",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyNote: "Requires active OpenAI API billing balance.",
     models: ["gpt-4.1-mini", "gpt-4o-mini", "gpt-4.1"],
     description: "Uses OpenAI Chat Completions REST API.",
   },
   openrouter: {
     label: "OpenRouter",
     envVar: "OPENROUTER_API_KEY",
+    keyUrl: "https://openrouter.ai/keys",
+    keyNote: "Supports multiple vendors (free & paid models).",
     models: ["google/gemini-2.5-flash", "openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet"],
     description: "Multi-model gateway via OpenRouter REST API.",
   },
   groq: {
     label: "Groq",
     envVar: "GROQ_API_KEY",
+    keyUrl: "https://console.groq.com/keys",
+    keyNote: "Free tier available with ultra-fast inference.",
     models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
     description: "Fast OpenAI-compatible inference via Groq REST API.",
   },
@@ -63,6 +76,8 @@ export function listProviderStatuses(
       configured: source !== "none",
       source,
       keyHint,
+      keyUrl: info.keyUrl,
+      keyNote: info.keyNote,
       models: info.models,
       description: info.description,
     };

@@ -196,9 +196,21 @@ export default function AiSettingsPage() {
               <p className="mb-2">
                 <strong>{currentMeta.label}</strong> has no API key yet. Add one in the API Key Vault or set <code>{currentMeta.envVar}</code> on the server.
               </p>
-              <button type="button" className="btn btn-secondary text-xs" onClick={() => selectProvider("builtin")}>
-                Switch to Built-in Heuristic
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {currentMeta.keyUrl && (
+                  <a
+                    href={currentMeta.keyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-primary text-xs"
+                  >
+                    Get {currentMeta.label} API Key ↗
+                  </a>
+                )}
+                <button type="button" className="btn btn-secondary text-xs" onClick={() => selectProvider("builtin")}>
+                  Switch to Built-in Heuristic
+                </button>
+              </div>
             </Alert>
           )}
 
@@ -305,6 +317,22 @@ export default function AiSettingsPage() {
                     : "Not configured"}
               </strong>
             </p>
+            {currentMeta.keyUrl && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/60 p-3 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink">Need an API key?</p>
+                  {currentMeta.keyNote && <p className="text-muted">{currentMeta.keyNote}</p>}
+                </div>
+                <a
+                  href={currentMeta.keyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary min-h-9 shrink-0 px-3 py-1 text-xs"
+                >
+                  Get API Key ↗
+                </a>
+              </div>
+            )}
             <Field
               label={`API key for ${currentMeta.label}`}
               hint="Encrypted on the server with AES-256-GCM before saving to Supabase. Never returned in plaintext."
