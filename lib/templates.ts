@@ -1,5 +1,6 @@
 import { BUILTIN_DNA } from "./presets";
 import { defaultRules } from "./rules";
+import { defaultTestingConfig, defaultTestingRules } from "./testing";
 import type { SkillConfig } from "./types";
 import { DEFAULT_AUTH_UI, DEFAULT_COMPONENTS, DEFAULT_EMBEDS, DEFAULT_LAYOUT, DEFAULT_RESPONSIVE, MOTION_PRESETS } from "./visual-defaults";
 
@@ -170,6 +171,85 @@ export const SKILL_TEMPLATES: SkillTemplate[] = [
         loadingStyle: "button-spinner",
       },
       motion: structuredClone(MOTION_PRESETS.snappy),
+    },
+  },
+  {
+    id: "tpl-fullstack-nextjs-qa",
+    name: "Full-Stack Next.js & Supabase QA",
+    summary: "Complete testing strategy with Vitest, Playwright E2E, Supabase live RLS checks, anti-flaky rules, and full CI gates.",
+    category: "fullstack-qa",
+    modules: ["Testing", "Vitest", "Playwright", "Auth & RLS", "CI Gate"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Full-Stack Next.js & Supabase QA",
+        slug: "fullstack-nextjs-supabase-qa",
+        description: "Enforces Vitest unit tests, Playwright E2E browser flows, anti-flaky waits, and Supabase Auth/RLS isolation checks. Use when building or verifying Next.js full-stack features.",
+        category: "fullstack-qa",
+        tags: ["testing", "nextjs", "supabase", "qa"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderType: "testing",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[0].tokens),
+      rules: defaultTestingRules(),
+      testing: defaultTestingConfig("fullstack-web"),
+    },
+  },
+  {
+    id: "tpl-api-contract-qa",
+    name: "Backend API & Contract QA",
+    summary: "Strict API contract verification using Pytest/httpx, boundary inputs, transactional rollback, and auth status checks.",
+    category: "api-database-testing",
+    modules: ["Testing", "Pytest", "API Contracts", "Strict Gate"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Backend API & Contract QA",
+        slug: "backend-api-contract-qa",
+        description: "Guides strict backend API contract, error code, and boundary validation tests with transactional cleanup. Use when developing or reviewing REST API services.",
+        category: "api-database-testing",
+        tags: ["testing", "api", "pytest", "contracts"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderType: "testing",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[1].tokens),
+      rules: defaultTestingRules(),
+      testing: defaultTestingConfig("api-backend"),
+    },
+  },
+  {
+    id: "tpl-playwright-e2e-guardian",
+    name: "Playwright E2E Browser Guardian",
+    summary: "Deterministic browser verification using accessible selectors, zero hard-coded sleeps, XSS safety, and mobile-to-desktop checks.",
+    category: "e2e-browser-testing",
+    modules: ["Testing", "Playwright", "Anti-Flaky", "Accessible Selectors"],
+    config: {
+      schemaVersion: "1",
+      project: {
+        displayName: "Playwright E2E Browser Guardian",
+        slug: "playwright-e2e-browser-guardian",
+        description: "Standardizes reliable Playwright E2E tests with accessible selectors, deterministic assertions, and responsive checks. Use when adding or debugging browser tests.",
+        category: "e2e-browser-testing",
+        tags: ["testing", "playwright", "e2e", "browser"],
+        version: "1.0.0",
+        targetAgent: "antigravity",
+        builderType: "testing",
+        builderMode: "visual",
+        startMode: "preset",
+      },
+      designDna: structuredClone(BUILTIN_DNA[0].tokens),
+      rules: defaultTestingRules(),
+      testing: {
+        ...defaultTestingConfig("fullstack-web"),
+        apiTool: "none",
+        pyramid: { unitPct: 40, integrationPct: 20, e2ePct: 40 },
+      },
     },
   },
 ];

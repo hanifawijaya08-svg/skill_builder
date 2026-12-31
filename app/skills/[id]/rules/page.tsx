@@ -7,20 +7,27 @@ import { SaveError, SavePill } from "@/components/save-status";
 import { Alert, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { useProject } from "@/lib/client";
 import { RULE_CATALOG, type RuleKey } from "@/lib/rules";
+import { isTestingConfig, TESTING_PROFILES, TESTING_RULE_CATALOG } from "@/lib/testing";
 import type { Rules } from "@/lib/types";
 
-const TABS: { label: string; keys: [RuleKey, string][] }[] = [
+const FRONTEND_TABS: { label: string; keys: [RuleKey, string][] }[] = [
   { label: "Core Principles & Stack", keys: [["stack", "Target implementation stack (at least 1)"], ["guardrails", "Code quality guardrails"]] },
   { label: "Components & Layout", keys: [["components", "Component, state and layout rules"]] },
   { label: "Workflow Order", keys: [["workflow", "Agent workflow order (at least 1 step)"]] },
   { label: "Accessibility", keys: [["accessibility", "Accessibility rules, WCAG 2.2 AA (at least 1)"]] },
 ];
+const TESTING_TABS: { label: string; keys: [RuleKey, string][] }[] = [
+  { label: "Test Stack & Guardrails", keys: [["stack", "Target testing stack (at least 1)"], ["guardrails", "Test quality guardrails"]] },
+  { label: "Patterns & Anti-Flaky", keys: [["components", "Deterministic patterns, cleanup & edge-case rules"]] },
+  { label: "Workflow Order", keys: [["workflow", "Agent testing workflow order (at least 1 step)"]] },
+  { label: "Security & Release Gate", keys: [["accessibility", "Security, RLS & release gate rules (at least 1)"]] },
+];
 const get = (r: Rules, k: RuleKey) => (k === "accessibility" ? r.accessibility.rules : r[k]);
 const put = (r: Rules, k: RuleKey, list: string[]): Rules => (k === "accessibility" ? { ...r, accessibility: { ...r.accessibility, rules: list } } : { ...r, [k]: list });
 
-function RuleList({ title, ruleKey, selected, onChange }: { title: string; ruleKey: RuleKey; selected: string[]; onChange: (list: string[]) => void }) {
+function RuleList({ title, ruleKey, selected, onChange, catalogSource }: { title: string; ruleKey: RuleKey; selected: string[]; onChange: (list: string[]) => void; catalogSource: Record<RuleKey, { text: string; on: boolean }[]> }) {
   const [draft, setDraft] = useState("");
-  const catalog = RULE_CATALOG[ruleKey].map((o) => o.text);
+  const catalog = catalogSource[ruleKey].map((o) => o.text);
   const ordered = ruleKey === "workflow";
   // Workflow keeps the chosen order first; the other lists keep the catalog order.
   const options = ordered ? [...selected, ...catalog.filter((t) => !selected.includes(t))] : [...catalog, ...selected.filter((t) => !catalog.includes(t))];
@@ -64,9 +71,13 @@ export default function RulesWizard() {
   const [busy, setBusy] = useState(false);
   if (!p.config) return <Loading error={p.error?.message} retry={p.load} />;
   const { rules } = p.config;
+  const isTesting = isTestingConfig(p.config);
+  const tabs = isTesting ? TESTING_TABS : FRONTEND_TABS;
+  const catalogSource = isTesting ? TESTING_RULE_CATALOG : RULE_CATALOG;
+  const profileLabel = isTesting ? TESTING_PROFILES.find((x) => x.id === p.config!.testing?.profile)?.label ?? "Custom" : "";
 
-  const missing = ([["stack", "a target stack"], ["workflow", "a workflow step"], ["accessibility", "an accessibility rule"]] as const).filter(([k]) => !get(rules, k).length).map(([, label]) => label);
-  const count = TABS.flatMap((t) => t.keys).reduce((n, [k]) => n + get(rules, k).length, 0);
+  const missing = ([["stack", "a target stack"], ["workflow", "a workflow step"], ["accessibility", isTesting ? "a security/release rule" : "an accessibility rule"]] as const).filter(([k]) => !get(rules, k).length).map(([, label]) => label);
+  const count = tabs.flatMap((t) => t.keys).reduce((n, [k]) => n + get(rules, k).length, 0);
 
   const onKey = (e: React.KeyboardEvent) => {
     const to = e.key === "ArrowRight" ? (tab + 1) % 4 : e.key === "ArrowLeft" ? (tab + 3) % 4 : e.key === "Home" ? 0 : e.key === "End" ? 3 : null;
@@ -86,28 +97,34 @@ export default function RulesWizard() {
 
   return (
     <>
-      <Stepper step={4} skillId={id} />
-      <PageHeader title="Guided Builder Wizard" description="Choose the rules the agent must follow."><SavePill status={p.status} /></PageHeader>
+      <Stepper step={4} skillId={id} builderType={p.config.project.builderType} />
+      <PageHeader title={isTesting ? "Testing Rules Wizard" : "Guided Builder Wizard"} description="Choose the rules the agent must follow."><SavePill status={p.status} /></PageHeader>
       <SaveError error={p.error} reload={p.load} />
       {failure && <Alert>{failure}</Alert>}
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <section className="card lg:col-span-2">
           <div role="tablist" aria-label="Rule sections" onKeyDown={onKey} className="mb-4 flex flex-wrap gap-2">
-            {TABS.map((t, i) => <button key={t.label} id={`tab-${i}`} type="button" role="tab" aria-selected={tab === i} aria-controls="rule-panel" tabIndex={tab === i ? 0 : -1} className={`btn ${tab === i ? "btn-primary" : "btn-secondary"}`} onClick={() => setTab(i)}>{t.label}</button>)}
+            {tabs.map((t, i) => <button key={t.label} id={`tab-${i}`} type="button" role="tab" aria-selected={tab === i} aria-controls="rule-panel" tabIndex={tab === i ? 0 : -1} className={`btn ${tab === i ? "btn-primary" : "btn-secondary"}`} onClick={() => setTab(i)}>{t.label}</button>)}
           </div>
           <div id="rule-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-            {TABS[tab].keys.map(([key, title]) => <RuleList key={key} ruleKey={key} title={title} selected={get(rules, key)} onChange={(list) => p.change((c) => ({ ...c, rules: put(c.rules, key, list) }))} />)}
+            {tabs[tab].keys.map(([key, title]) => <RuleList key={key} ruleKey={key} title={title} catalogSource={catalogSource} selected={get(rules, key)} onChange={(list) => p.change((c) => ({ ...c, rules: put(c.rules, key, list) }))} />)}
           </div>
         </section>
         <aside className="card flex flex-col gap-3 text-sm">
           <h2 className="font-semibold">Configuration Summary</h2>
           <p>{count} rules selected</p>
           <p>Skill: <strong>{p.config.project.displayName}</strong></p>
-          <p>Design DNA: <strong>{p.config.designDna.name}</strong></p>
+          {isTesting ? (
+            <p>Strategy: <strong>{profileLabel}</strong></p>
+          ) : (
+            <p>Design DNA: <strong>{p.config.designDna.name}</strong></p>
+          )}
           <p id="generate-reason" className="text-muted">{missing.length ? `To generate, add ${missing.join(", ")}.` : "Ready to generate."}</p>
           <button type="button" className="btn btn-primary" aria-describedby="generate-reason" disabled={busy || missing.length > 0} onClick={generate}>{busy ? "Generating…" : "Generate Skill Instructions"}</button>
           <button type="button" className="btn btn-secondary" onClick={() => p.flush()}>Save Draft</button>
-          <Link className="btn btn-secondary" href={`/skills/${id}/design`}>Back to Design DNA</Link>
+          <Link className="btn btn-secondary" href={`/skills/${id}/${isTesting ? "testing" : "design"}`}>
+            {isTesting ? "Back to Test Strategy" : "Back to Design DNA"}
+          </Link>
         </aside>
       </div>
       {dialog}

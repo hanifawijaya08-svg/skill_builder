@@ -31,5 +31,15 @@ export function configErrors(config: unknown, { draft = false } = {}): FieldErro
       message: "cannot combine allow-scripts and allow-same-origin (sandbox escape risk)",
     });
   }
+  const testing = config && typeof config === "object" ? (config as { testing?: { pyramid?: { unitPct?: number; integrationPct?: number; e2ePct?: number } } }).testing : undefined;
+  if (testing?.pyramid) {
+    const { unitPct = 0, integrationPct = 0, e2ePct = 0 } = testing.pyramid;
+    if (unitPct + integrationPct + e2ePct !== 100) {
+      errors.push({
+        path: "testing.pyramid",
+        message: `Test pyramid percentages must sum to 100% (currently ${unitPct + integrationPct + e2ePct}%).`,
+      });
+    }
+  }
   return errors;
 }

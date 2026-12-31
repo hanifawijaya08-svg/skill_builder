@@ -30,6 +30,8 @@ export default function VersionHistory() {
   }
 
   const project = detailLoad.data.project;
+  const builderType = detailLoad.data.config.project.builderType;
+  const isTesting = builderType === "testing";
   const snapshots = snapsLoad.data.snapshots;
 
   async function createCheckpoint(e: FormEvent) {
@@ -66,9 +68,11 @@ export default function VersionHistory() {
 
   return (
     <>
-      <Stepper step={5} skillId={id} />
+      <Stepper step={5} skillId={id} builderType={builderType} />
       <PageHeader title="Version History" description={`Checkpoints and restore points for ${project.display_name} (current rev ${project.revision}).`}>
-        <Link className="btn btn-secondary" href={`/skills/${id}/visual`}>Visual Studio</Link>
+        <Link className="btn btn-secondary" href={`/skills/${id}/${isTesting ? "testing" : "visual"}`}>
+          {isTesting ? "Strategy Studio" : "Visual Studio"}
+        </Link>
         <Link className="btn btn-secondary" href={`/skills/${id}/instructions`}>Back to Editor</Link>
       </PageHeader>
 

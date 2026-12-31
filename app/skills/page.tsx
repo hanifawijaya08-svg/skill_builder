@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Alert, Field, formatDate, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { api, useLoad } from "@/lib/client";
-import { CATEGORIES } from "@/lib/constants";
+import { categoryLabel } from "@/lib/constants";
 import type { ProjectDetail, ProjectRow } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -41,7 +41,7 @@ function MySkills() {
   const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = matches.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const category = (value: string) => CATEGORIES.find(([v]) => v === value)?.[1] ?? value;
+  const category = (value: string) => categoryLabel(value);
   const clear = () => { setQ(""); setQuery(""); setStatus("all"); setSort("updated_desc"); setPage(1); };
 
   async function duplicate(s: ProjectRow) {

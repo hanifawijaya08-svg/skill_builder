@@ -3,21 +3,32 @@ import Link from "next/link";
 import { useId } from "react";
 
 export const STEPS = ["Create", "Details", "Design DNA", "Rules", "Review & Export"];
+export const TESTING_STEPS = ["Create", "Details", "Test Strategy", "Rules", "Review & Export"];
 
-export function Stepper({ step, skillId }: { step: number; skillId?: string }) {
-  const links = skillId ? [null, "details", "design", "rules", "instructions"] : [];
+export function Stepper({ step, skillId, builderType = "frontend" }: { step: number; skillId?: string; builderType?: "frontend" | "testing" }) {
+  const isTesting = builderType === "testing";
+  const labels = isTesting ? TESTING_STEPS : STEPS;
+  const links = skillId ? [null, "details", isTesting ? "testing" : "design", "rules", "instructions"] : [];
   return (
     <nav aria-label="Progress" className="mb-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-primary">Step {step} of 5</p>
         {skillId && (
           <div className="flex flex-wrap gap-2 text-xs">
-            <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/visual`}>
-              Visual Studio
-            </Link>
-            <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/ai`}>
-              AI Studio
-            </Link>
+            {isTesting ? (
+              <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/testing`}>
+                Strategy Studio
+              </Link>
+            ) : (
+              <>
+                <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/visual`}>
+                  Visual Studio
+                </Link>
+                <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/ai`}>
+                  AI Studio
+                </Link>
+              </>
+            )}
             <Link className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:border-primary" href={`/skills/${skillId}/versions`}>
               Versions
             </Link>
@@ -25,7 +36,7 @@ export function Stepper({ step, skillId }: { step: number; skillId?: string }) {
         )}
       </div>
       <ol className="flex flex-wrap gap-2 text-xs">
-        {STEPS.map((label, i) => {
+        {labels.map((label, i) => {
           const style = `rounded-full px-3 py-1 ${i + 1 === step ? "bg-primary font-semibold text-white" : "bg-subtle text-muted"}`;
           return (
             <li key={label} aria-current={i + 1 === step ? "step" : undefined}>

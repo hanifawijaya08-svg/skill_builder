@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, Field, PageHeader } from "@/components/ui";
 import { api } from "@/lib/client";
-import { CATEGORIES } from "@/lib/constants";
+import { ALL_CATEGORIES } from "@/lib/constants";
 import type { ProjectDetail } from "@/lib/types";
 
 const MAX_ZIP_BYTES = 2 * 1024 * 1024;
@@ -123,7 +123,7 @@ export default function ImportSkillPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <Field label="Skill ZIP archive (≤ 2 MB)" hint="Allowed paths: SKILL.md and references/{design-system,components,accessibility}.md.">
+              <Field label="Skill ZIP archive (≤ 2 MB)" hint="Allowed paths: SKILL.md and Frontend or Testing reference files.">
                 {(props) => <input {...props} type="file" accept=".zip,application/zip" className="input" onChange={onZipFile} />}
               </Field>
               {zipName && (
@@ -144,7 +144,7 @@ export default function ImportSkillPage() {
             <Field label="Category">
               {(props) => (
                 <select {...props} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-                  {CATEGORIES.map(([value, label]) => (
+                  {ALL_CATEGORIES.map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>

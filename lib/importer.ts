@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from "fflate";
-import { CATEGORIES, END_MARK, PACKAGE_PATHS, SKILL_PATH, slugify } from "./constants";
+import { ALL_CATEGORIES, ALL_PACKAGE_PATHS, END_MARK, SKILL_PATH, slugify, TESTING_CATEGORIES } from "./constants";
 import { ApiError } from "./errors";
 import { DEFAULT_TAIL, splitFile } from "./generator";
+import type { BuilderType } from "./types";
 import { readFrontmatter } from "./validator";
 
 export const MAX_IMPORT_ZIP_BYTES = 2 * 1024 * 1024;
@@ -24,12 +25,14 @@ export type ParsedImport = {
   description: string;
   category: string;
   version: string;
+  builderType: BuilderType;
   tails: Record<string, string>;
   importedFiles: string[];
 };
 
-const VALID_CATEGORIES = new Set(CATEGORIES.map(([v]) => v));
-const SAFE_PATHS = new Set<string>(PACKAGE_PATHS);
+const VALID_CATEGORIES = new Set(ALL_CATEGORIES.map(([v]) => v));
+const TESTING_CATEGORY_SET = new Set(TESTING_CATEGORIES.map(([v]) => v));
+const SAFE_PATHS = new Set<string>(ALL_PACKAGE_PATHS);
 
 function titleFromSlug(slug: string): string {
   return slug
@@ -170,8 +173,11 @@ export function parseSkillImport(input: ImportInput): ParsedImport {
   const fmVer = typeof fmMeta?.version === "string" ? fmMeta.version.trim() : "";
   const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(fmVer) ? fmVer : "1.0.0";
 
+  const builderType: BuilderType =
+    "references/test-strategy.md" in files || TESTING_CATEGORY_SET.has(category) ? "testing" : "frontend";
+
   const tails: Record<string, string> = {};
-  for (const path of PACKAGE_PATHS) {
+  for (const path of ALL_PACKAGE_PATHS) {
     if (path in files) tails[path] = extractTail(files[path], path === SKILL_PATH);
   }
 
@@ -182,6 +188,7 @@ export function parseSkillImport(input: ImportInput): ParsedImport {
     description,
     category,
     version,
+    builderType,
     tails,
     importedFiles: Object.keys(files),
   };

@@ -389,6 +389,56 @@ try {
   await page.getByText(/Proposal rejected/i).waitFor();
   check("AI refinement chat creates pending proposal and supports reject", true);
 
+  // Phase 2: Testing Skill Builder end-to-end flow + Testing templates
+  await page.goto(`${BASE}/skills/new`);
+  await page.getByText("Testing Skill Builder").click();
+  await btn("Continue to Skill Details").click();
+  await page.waitForURL("**/skills/new/details");
+  await page.getByLabel("Skill Display Name").fill("Nextjs QA Guardian");
+  await page.getByLabel("Description").fill("Guides Vitest, Playwright, and Supabase RLS checks. Use when adding or auditing automated tests.");
+  await page.getByLabel("Category").selectOption("fullstack-qa");
+  await btn("Continue to Test Strategy").click();
+  await page.waitForURL("**/skills/*/testing");
+  await page.getByLabel("Testing strategy preview").waitFor();
+  await page.getByRole("group", { name: "Testing profiles" }).getByRole("button", { name: /Backend \/ API Service/i }).click();
+  await page.getByLabel("Strictness preset").selectOption("strict");
+  await saved();
+  const testingPreviewText = await page.getByLabel("Testing strategy preview").innerText();
+  await link("Continue to Rules").click();
+  await page.waitForURL("**/skills/*/rules");
+  await btn("Generate Skill Instructions").click();
+  await page.waitForURL("**/skills/*/instructions");
+  await page.getByRole("button", { name: "references/test-strategy.md", exact: true }).click();
+  const strategyMd = await page.getByLabel("Edit references/test-strategy.md").inputValue();
+  await btn("Continue to Validation").click();
+  await page.waitForURL("**/skills/*/validate");
+  await page.getByText("0 error(s)").waitFor();
+  await link("Continue to Export").click();
+  await page.waitForURL("**/skills/*/export");
+  await page.getByRole("checkbox").check();
+  await btn("Generate Package").click();
+  await page.getByText(/Package ready/).waitFor();
+  const [testingZipDl] = await Promise.all([page.waitForEvent("download"), link("Download Skill ZIP").click()]);
+  const testingZipFiles = Object.keys(unzipSync(new Uint8Array(readFileSync(await testingZipDl.path())))).sort();
+  check(
+    "Testing Skill Builder creates, previews, validates and exports 4-file QA ZIP",
+    testingPreviewText.includes("Pyramid 100%") &&
+      testingPreviewText.includes("90% cov") &&
+      strategyMd.includes("# Test Strategy:") &&
+      testingZipFiles.includes("references/test-strategy.md") &&
+      testingZipFiles.includes("references/test-patterns.md") &&
+      testingZipFiles.includes("references/security-and-ci.md") &&
+      testingZipFiles.length === 4,
+    testingZipDl.suggestedFilename(),
+  );
+
+  await page.goto(`${BASE}/templates`);
+  await page.getByRole("group", { name: "Builder type filter" }).getByRole("button", { name: "Testing", exact: true }).click();
+  await page.getByRole("button", { name: "Use template Full-Stack Next.js & Supabase QA" }).click();
+  await page.waitForURL("**/skills/*/testing");
+  await page.getByLabel("Testing strategy preview").waitFor();
+  check("template library filters Testing templates and opens Strategy Studio", true);
+
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
   const traversal = await page.request.put(`${BASE}/api/skills/${id}/files/..%2F..%2Fpackage.json`, { data: { content: "x", expectedRevision: 1 } });

@@ -1,3 +1,24 @@
+export type BuilderType = "frontend" | "testing";
+export type TestingProfileId = "fullstack-web" | "api-backend" | "lightweight";
+export type TestingSecurityCheck = "auth-rls" | "input-validation" | "xss-csrf" | "secret-hygiene";
+export type TestingCiGate = "typecheck" | "lint" | "unit" | "e2e" | "build";
+
+export type TestingConfig = {
+  profile: TestingProfileId;
+  unitFramework: "vitest" | "jest" | "pytest" | "go-test";
+  e2eFramework: "playwright" | "cypress" | "none";
+  apiTool: "fetch-supertest" | "httpx-pytest" | "supabase-live" | "none";
+  strictness: "light" | "balanced" | "strict";
+  coverageTarget: number;
+  pyramid: { unitPct: number; integrationPct: number; e2ePct: number };
+  mockingPolicy: "minimal-boundaries" | "mock-external-only" | "strict-isolation";
+  dataIsolation: "isolated-cleanup" | "transactional-rollback" | "ephemeral-seed";
+  antiFlaky: boolean;
+  requireRealRun: boolean;
+  securityChecks: TestingSecurityCheck[];
+  ciGate: TestingCiGate[];
+};
+
 export type Colors = { canvas: string; surface: string; primary: string; onPrimary: string; secondary: string; text: string };
 export type DesignDna = {
   name: string;
@@ -89,6 +110,7 @@ export type ProjectMeta = {
   tags?: string[];
   version: string;
   targetAgent: "antigravity";
+  builderType?: BuilderType;
   builderMode: "guided" | "visual" | "ai";
   startMode: "blank" | "preset";
 };
@@ -103,6 +125,7 @@ export type SkillConfig = {
   authUi?: AuthUiConfig;
   motion?: MotionConfig;
   embeds?: EmbedsConfig;
+  testing?: TestingConfig;
 };
 export type FileMap = Record<string, string>;
 export type Finding = {

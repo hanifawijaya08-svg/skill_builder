@@ -15,10 +15,25 @@
         "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "description": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "\\S" },
-        "category": { "enum": ["design-system-tokens", "components", "layout-navigation", "authentication-ui", "accessibility", "other"] },
+        "category": {
+          "enum": [
+            "design-system-tokens",
+            "components",
+            "layout-navigation",
+            "authentication-ui",
+            "accessibility",
+            "other",
+            "unit-integration-testing",
+            "e2e-browser-testing",
+            "api-database-testing",
+            "security-qa-testing",
+            "fullstack-qa"
+          ]
+        },
         "tags": { "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32 } },
         "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "default": "1.0.0" },
         "targetAgent": { "const": "antigravity" },
+        "builderType": { "enum": ["frontend", "testing"] },
         "builderMode": { "enum": ["guided", "visual", "ai"] },
         "startMode": { "enum": ["blank", "preset"] }
       }
@@ -219,6 +234,45 @@
           "items": { "type": "string", "pattern": "^https://[a-z0-9-]+(\\.[a-z0-9-]+)+(:[0-9]{1,5})?$" }
         },
         "fallbackText": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }
+      }
+    },
+    "testing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "unitFramework", "e2eFramework", "apiTool", "strictness", "coverageTarget", "pyramid", "mockingPolicy", "dataIsolation", "antiFlaky", "requireRealRun", "securityChecks", "ciGate"],
+      "properties": {
+        "profile": { "enum": ["fullstack-web", "api-backend", "lightweight"] },
+        "unitFramework": { "enum": ["vitest", "jest", "pytest", "go-test"] },
+        "e2eFramework": { "enum": ["playwright", "cypress", "none"] },
+        "apiTool": { "enum": ["fetch-supertest", "httpx-pytest", "supabase-live", "none"] },
+        "strictness": { "enum": ["light", "balanced", "strict"] },
+        "coverageTarget": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "pyramid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unitPct", "integrationPct", "e2ePct"],
+          "properties": {
+            "unitPct": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "integrationPct": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "e2ePct": { "type": "integer", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "mockingPolicy": { "enum": ["minimal-boundaries", "mock-external-only", "strict-isolation"] },
+        "dataIsolation": { "enum": ["isolated-cleanup", "transactional-rollback", "ephemeral-seed"] },
+        "antiFlaky": { "type": "boolean" },
+        "requireRealRun": { "type": "boolean" },
+        "securityChecks": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "enum": ["auth-rls", "input-validation", "xss-csrf", "secret-hygiene"] }
+        },
+        "ciGate": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "enum": ["typecheck", "lint", "unit", "e2e", "build"] }
+        }
       }
     }
   },

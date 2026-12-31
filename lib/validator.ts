@@ -1,11 +1,11 @@
 import { parse } from "yaml";
-import { END_MARK, PACKAGE_PATHS, SKILL_PATH, START_MARK } from "./constants";
+import { END_MARK, packagePathsFor, SKILL_PATH, START_MARK } from "./constants";
 import { textPairs } from "./contrast";
 import { configErrors, HTTPS_ORIGIN_RE } from "./schema";
+import { isTestingConfig } from "./testing";
 import type { FileMap, Finding, SkillConfig } from "./types";
 
 type Problem = { message: string; file?: string; line?: number };
-const SAFE_PATHS: readonly string[] = PACKAGE_PATHS;
 const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
@@ -46,12 +46,14 @@ export function validatePackage(config: SkillConfig, files: FileMap): Finding[] 
   const bad = (message: string, file?: string, line?: number): Problem => ({ message, file, line });
   const at = (file: string) => (files[file] ?? "").toLowerCase();
 
+  const expectedPaths = packagePathsFor(config.project.builderType);
+  const safePaths: readonly string[] = expectedPaths;
   check("PKG-001", "error", "SKILL.md is at the package root", "Generate the skill instructions.", !(SKILL_PATH in files) && bad("SKILL.md is missing."));
   check("PKG-002", "error", "Folder name matches the skill name", "Set `name` in the frontmatter to the skill slug, or regenerate.",
     name !== config.project.slug && bad(`Frontmatter name "${name}" differs from the folder name "${config.project.slug}".`, SKILL_PATH, 2));
-  const missing = PACKAGE_PATHS.slice(1).filter((p) => !(p in files));
+  const missing = expectedPaths.slice(1).filter((p) => !(p in files));
   check("PKG-003", "error", "All three reference files exist", "Regenerate the skill instructions.", missing.length > 0 && bad(`Missing: ${missing.join(", ")}.`));
-  const unsafe = Object.keys(files).filter((p) => !SAFE_PATHS.includes(p));
+  const unsafe = Object.keys(files).filter((p) => !safePaths.includes(p));
   check("PKG-004", "error", "File paths are safe", "Remove files outside the package layout.", unsafe.length > 0 && bad(`Unexpected path: ${unsafe.join(", ")}.`));
   check("VAL-001", "error", "Frontmatter is valid YAML", "Start SKILL.md with a `---` block containing valid YAML.", !fm && bad("Frontmatter is missing or cannot be parsed.", SKILL_PATH, 1));
   check("VAL-002", "error", "Skill name is present and well formed", "Use lowercase letters, numbers and single hyphens (64 characters at most).",
@@ -63,6 +65,40 @@ export function validatePackage(config: SkillConfig, files: FileMap): Finding[] 
   const links = brokenLinks(files);
   check("REF-001", "error", "Internal links resolve", "Correct the link or restore the file.",
     links.length > 0 && bad(links.map((l) => `${l.file}:${l.line} ${l.message}`).join(" "), links[0].file, links[0].line));
+
+  if (isTestingConfig(config)) {
+    const testingErrors = configErrors(config, { draft: true }).filter((e) => e.path.startsWith("testing"));
+    check("TST-001", "error", "Testing strategy configuration is valid", "Review your settings in the Test Strategy Studio.",
+      (!config.testing || testingErrors.length > 0) && bad(!config.testing ? "Testing strategy configuration is missing." : testingErrors.map((e) => `${e.path} ${e.message}`).join("; ")));
+
+    const patternText = `${at("references/test-patterns.md")}\n${at("references/test-strategy.md")}`;
+    const hasCleanup = /cleanup|clean up|isolat|rollback|ephemeral/.test(patternText);
+    const hasAntiFlaky = /flaky|deterministic|sleep/.test(patternText);
+    check("TST-002", "warning", "Anti-flaky and data cleanup rules are covered", "Select anti-flaky and data cleanup rules under Patterns & Anti-Flaky.",
+      (!hasCleanup || !hasAntiFlaky) && bad(`Missing guidance for: ${[!hasAntiFlaky && "anti-flaky waits", !hasCleanup && "data cleanup/isolation"].filter(Boolean).join(", ")}.`, "references/test-patterns.md"));
+
+    const secText = at("references/security-and-ci.md");
+    const hasSecurity = /auth|rls|validation|xss|secret|security|401|403/.test(secText);
+    check("TST-003", "warning", "Security and edge-case testing rules are covered", "Enable security checks in Test Strategy or select rules under Security & Release Gate.",
+      !hasSecurity && bad("references/security-and-ci.md does not mention auth, RLS, input validation, XSS, or secret checks.", "references/security-and-ci.md"));
+
+    const execText = `${at(SKILL_PATH)}\n${secText}`;
+    const hasRealRun = Boolean(config.testing?.requireRealRun) && /execut|run the|running|without.*run/.test(execText);
+    check("TST-004", "warning", "Real test execution verification is required", "Enable 'Require real execution before claiming pass' in Test Strategy Studio.",
+      !hasRealRun && bad("Tests should require real execution before reporting pass status.", "references/security-and-ci.md"));
+
+    check("DOC-001", "warning", "SKILL.md stays small", "Move detail into the reference files.",
+      (skill.split("\n").length > 500 || bytes(skill) > 24000) && bad("SKILL.md exceeds 500 lines or 24,000 bytes.", SKILL_PATH));
+    const big = expectedPaths.slice(1).find((p) => (files[p] ?? "").split("\n").length > 800 || bytes(files[p] ?? "") > 46080);
+    check("DOC-002", "warning", "Reference files stay small", "Split or shorten the file.", big !== undefined && bad(`${big} exceeds 800 lines or 46,080 bytes.`, big));
+    const marker = Object.entries(files).find(([, c]) => {
+      const [s, e] = [c.split(START_MARK).length - 1, c.split(END_MARK).length - 1];
+      return s !== 1 || e !== 1 || c.indexOf(START_MARK) > c.indexOf(END_MARK);
+    });
+    check("DOC-003", "error", "Generated block markers are intact", "Restore the markers, or regenerate the files.",
+      marker !== undefined && bad("The generated block markers are missing, duplicated or out of order.", marker[0]));
+    return findings;
+  }
   const tokenErrors = configErrors(config, { draft: true }).filter((e) => e.path.startsWith("designDna"));
   check("DNA-001", "error", "Design DNA values are valid", "Correct the values in the Design DNA editor.",
     tokenErrors.length > 0 && bad(tokenErrors.map((e) => `${e.path} ${e.message}`).join("; ")));
@@ -92,7 +128,7 @@ export function validatePackage(config: SkillConfig, files: FileMap): Finding[] 
     a11y.length > 0 && bad(`No rule mentions: ${a11y.join(", ")}.`, "references/accessibility.md"));
   check("DOC-001", "warning", "SKILL.md stays small", "Move detail into the reference files.",
     (skill.split("\n").length > 500 || bytes(skill) > 24000) && bad("SKILL.md exceeds 500 lines or 24,000 bytes.", SKILL_PATH));
-  const big = PACKAGE_PATHS.slice(1).find((p) => (files[p] ?? "").split("\n").length > 800 || bytes(files[p] ?? "") > 46080);
+  const big = expectedPaths.slice(1).find((p) => (files[p] ?? "").split("\n").length > 800 || bytes(files[p] ?? "") > 46080);
   check("DOC-002", "warning", "Reference files stay small", "Split or shorten the file.", big !== undefined && bad(`${big} exceeds 800 lines or 46,080 bytes.`, big));
   const marker = Object.entries(files).find(([, c]) => {
     const [s, e] = [c.split(START_MARK).length - 1, c.split(END_MARK).length - 1];

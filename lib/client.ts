@@ -62,7 +62,7 @@ export function useProject(id: string) {
       const version = s.version;
       setStatus("saving");
       try {
-        const { project, designDna, rules, layout, components, responsive, authUi, motion, embeds } = s.config;
+        const { project, designDna, rules, layout, components, responsive, authUi, motion, embeds, testing } = s.config;
         const payload = {
           expectedRevision: s.revision,
           project,
@@ -74,6 +74,7 @@ export function useProject(id: string) {
           ...(authUi !== undefined ? { authUi } : {}),
           ...(motion !== undefined ? { motion } : {}),
           ...(embeds !== undefined ? { embeds } : {}),
+          ...(testing !== undefined ? { testing } : {}),
         };
         const d = await api<ProjectDetail>(`/api/skills/${id}`, "PATCH", payload);
         s.revision = d.project.revision;

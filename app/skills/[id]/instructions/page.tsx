@@ -103,7 +103,7 @@ export default function Editor() {
 
   return (
     <>
-      <Stepper step={5} skillId={id} />
+      <Stepper step={5} skillId={id} builderType={detail.config.project.builderType} />
       <PageHeader title="Skill Instruction Editor" description="Review and refine the Markdown files before validation.">
         <SavePill status={status} />
         <button type="button" className="btn btn-secondary" disabled={!file || text === file.generated_content} onClick={() => confirm("Discard your edits to this file since the last generation?") && edit(file!.generated_content)}>Revert Edits</button>

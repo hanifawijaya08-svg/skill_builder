@@ -1,7 +1,7 @@
 import { decryptApiKey, encryptApiKey, maskApiKey } from "./ai/crypto";
 import { mergeVariantPatch } from "./ai/merge";
 import { generateAiVariants, listProviderStatuses, PROVIDER_CATALOG, testProviderConnection, validateImageReference } from "./ai/providers";
-import { PACKAGE_PATHS } from "./constants";
+import { packagePathsFor } from "./constants";
 import { DuplicateError, type Store } from "./db/store";
 import { ApiError } from "./errors";
 import { buildZip, describeFiles, MAX_ZIP_BYTES, sha256 } from "./exporter";
@@ -11,6 +11,7 @@ import { BUILTIN_DNA, DEFAULT_DNA } from "./presets";
 import { defaultRules } from "./rules";
 import { configErrors } from "./schema";
 import { SKILL_TEMPLATES } from "./templates";
+import { defaultTestingConfig, defaultTestingRules } from "./testing";
 import type {
   AiExternalProviderId,
   AiProposalMode,
@@ -19,6 +20,7 @@ import type {
   AiProviderKeyRow,
   AiProviderSettingsRow,
   AuthUiConfig,
+  BuilderType,
   ComponentsConfig,
   DesignDna,
   DnaEntry,
@@ -38,6 +40,8 @@ import type {
   SnapshotFile,
   SnapshotRow,
   SnapshotSource,
+  TestingConfig,
+  TestingProfileId,
 } from "./types";
 import { countFailed, validatePackage } from "./validator";
 
@@ -48,7 +52,11 @@ const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 const stable = (x: unknown): string =>
   JSON.stringify(x, (_, v) => (isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
 
-export type NewProject = Partial<Pick<ProjectMeta, "displayName" | "slug" | "description" | "category" | "tags" | "version" | "startMode" | "builderMode">> & { dnaId?: string };
+export type NewProject = Partial<Pick<ProjectMeta, "displayName" | "slug" | "description" | "category" | "tags" | "version" | "startMode" | "builderMode">> & {
+  dnaId?: string;
+  builderType?: BuilderType;
+  testingProfile?: TestingProfileId;
+};
 export type ProjectPatch = {
   expectedRevision: number;
   project?: Partial<ProjectMeta>;
@@ -60,6 +68,7 @@ export type ProjectPatch = {
   authUi?: AuthUiConfig;
   motion?: MotionConfig;
   embeds?: EmbedsConfig;
+  testing?: TestingConfig;
 };
 
 function assertConfig(config: unknown, draft: boolean) {
@@ -139,7 +148,8 @@ export function makeService(store: Store) {
       stale = files.some((f) => splitFile(f.generated_content).head !== heads[f.path]);
     } else if (files.length) stale = true;
     const last = newest(exports);
-    files.sort((a, b) => PACKAGE_PATHS.indexOf(a.path as never) - PACKAGE_PATHS.indexOf(b.path as never));
+    const expectedPaths = packagePathsFor(cfg.config.project.builderType);
+    files.sort((a, b) => expectedPaths.indexOf(a.path) - expectedPaths.indexOf(b.path));
     return {
       project,
       config: cfg.config,
@@ -188,6 +198,7 @@ export function makeService(store: Store) {
     },
 
     async createProject(input: NewProject) {
+      const builderType: BuilderType = input.builderType === "testing" ? "testing" : "frontend";
       const project: ProjectMeta = {
         displayName: String(input.displayName ?? "").trim(),
         slug: String(input.slug ?? "").trim(),
@@ -196,11 +207,26 @@ export function makeService(store: Store) {
         tags: input.tags ?? [],
         version: input.version ?? "1.0.0",
         targetAgent: "antigravity",
-        builderMode: input.builderMode === "visual" || input.builderMode === "ai" ? input.builderMode : "guided",
+        ...(builderType === "testing" ? { builderType: "testing" } : {}),
+        builderMode:
+          builderType === "testing" && input.builderMode === "ai"
+            ? "guided"
+            : input.builderMode === "visual" || input.builderMode === "ai"
+              ? input.builderMode
+              : "guided",
         startMode: input.startMode ?? "blank",
       };
       const designDna = input.dnaId ? await snapshotOf(input.dnaId) : await snapshotOf(DEFAULT_DNA.id);
-      const config: SkillConfig = { schemaVersion: "1", project, designDna, rules: defaultRules() };
+      const config: SkillConfig =
+        builderType === "testing"
+          ? {
+              schemaVersion: "1",
+              project,
+              designDna,
+              rules: defaultTestingRules(),
+              testing: defaultTestingConfig(input.testingProfile),
+            }
+          : { schemaVersion: "1", project, designDna, rules: defaultRules() };
       assertConfig(config, false);
       let created: ProjectRow;
       try {
@@ -241,7 +267,7 @@ export function makeService(store: Store) {
       try {
         await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
         const heads = generateHeads(config);
-        for (const path of PACKAGE_PATHS) {
+        for (const path of packagePathsFor(config.project.builderType)) {
           const content = heads[path] + DEFAULT_TAIL;
           await store.upsert("instruction_files", { project_id: created.id, path, content, generated_content: content }, ["project_id", "path"]);
         }
@@ -268,11 +294,13 @@ export function makeService(store: Store) {
           tags: [],
           version: parsed.version,
           targetAgent: "antigravity",
+          ...(parsed.builderType === "testing" ? { builderType: "testing" } : {}),
           builderMode: "guided",
           startMode: "blank",
         },
         designDna,
-        rules: defaultRules(),
+        rules: parsed.builderType === "testing" ? defaultTestingRules() : defaultRules(),
+        ...(parsed.builderType === "testing" ? { testing: defaultTestingConfig() } : {}),
       };
       assertConfig(config, false);
 
@@ -286,7 +314,7 @@ export function makeService(store: Store) {
       try {
         await store.upsert("skill_configs", { project_id: created.id, schema_version: "1", config }, ["project_id"]);
         const heads = generateHeads(config);
-        for (const path of PACKAGE_PATHS) {
+        for (const path of packagePathsFor(config.project.builderType)) {
           const tail = parsed.tails[path] ?? DEFAULT_TAIL;
           const content = heads[path] + tail;
           const generated = heads[path] + DEFAULT_TAIL;
@@ -313,6 +341,7 @@ export function makeService(store: Store) {
         ...(patch.authUi !== undefined ? { authUi: patch.authUi } : {}),
         ...(patch.motion !== undefined ? { motion: patch.motion } : {}),
         ...(patch.embeds !== undefined ? { embeds: patch.embeds } : {}),
+        ...(patch.testing !== undefined ? { testing: patch.testing } : {}),
       };
       assertConfig(config, true);
       if (stable(config) === stable(current.config)) return current;
@@ -337,7 +366,7 @@ export function makeService(store: Store) {
           files: edited.map((f) => ({ path: f.path, before: splitFile(f.content).head ?? f.content, after: heads[f.path] })),
         });
       }
-      const next = PACKAGE_PATHS.map((path) => {
+      const next = packagePathsFor(current.config.project.builderType).map((path) => {
         const old = byPath.get(path);
         return { path, content: heads[path] + (old ? splitFile(old.content).tail : DEFAULT_TAIL), old };
       });
@@ -348,9 +377,9 @@ export function makeService(store: Store) {
     },
 
     async saveFile(id: string, path: string, content: unknown, expectedRevision: number) {
-      if (!(PACKAGE_PATHS as readonly string[]).includes(path)) throw new ApiError(400, "BAD_PATH", "This file is not part of the package.");
       if (typeof content !== "string" || content.length > MAX_FILE_CHARS) throw new ApiError(400, "VALIDATION_FAILED", "File content is missing or too large.");
       const current = await detail(id);
+      if (!packagePathsFor(current.config.project.builderType).includes(path)) throw new ApiError(400, "BAD_PATH", "This file is not part of the package.");
       const file = current.files.find((f) => f.path === path);
       if (!file) throw new ApiError(404, "NOT_FOUND", "Generate the skill instructions first.");
       if (file.content === content && current.project.revision === expectedRevision) return current;
@@ -489,8 +518,9 @@ export function makeService(store: Store) {
       for (const existing of current.files) {
         if (!nextPaths.has(existing.path)) await store.remove("instruction_files", { project_id: id, path: existing.path });
       }
+      const allowedPaths = packagePathsFor(target.config.project.builderType);
       for (const f of nextFiles) {
-        if ((PACKAGE_PATHS as readonly string[]).includes(f.path)) {
+        if (allowedPaths.includes(f.path)) {
           await store.upsert("instruction_files", { project_id: id, path: f.path, content: f.content, generated_content: f.generated_content }, ["project_id", "path"]);
         }
       }

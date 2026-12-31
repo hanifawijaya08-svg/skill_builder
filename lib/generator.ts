@@ -1,6 +1,18 @@
 import { stringify } from "yaml";
-import { END_MARK, PACKAGE_PATHS, SKILL_PATH, START_MARK } from "./constants";
+import { END_MARK, packagePathsFor, SKILL_PATH, START_MARK } from "./constants";
 import { textPairs } from "./contrast";
+import {
+  API_TOOL_LABELS,
+  CI_GATE_LABELS,
+  defaultTestingConfig,
+  E2E_FRAMEWORK_LABELS,
+  ISOLATION_LABELS,
+  isTestingConfig,
+  MOCKING_LABELS,
+  SECURITY_CHECK_LABELS,
+  testingCodeSample,
+  UNIT_FRAMEWORK_LABELS,
+} from "./testing";
 import type { FileMap, SkillConfig } from "./types";
 
 const SHADOWS = { none: "none", low: "0 1px 3px rgba(15, 23, 42, 0.08)", medium: "0 4px 12px rgba(15, 23, 42, 0.14)" };
@@ -187,11 +199,100 @@ ${bullets(c.rules.accessibility.rules, "No accessibility rules were selected.")}
 
 export const DEFAULT_TAIL = "\n\n## Custom instructions\n\nAdd project-specific instructions here. Regeneration keeps this section.\n";
 
+function testingSkillBody(c: SkillConfig): string {
+  const { project: p, rules: r } = c;
+  return `# ${oneLine(p.displayName)}
+
+## When to use this skill
+${oneLine(p.description)}
+
+## Target test stack
+${bullets(r.stack, "No testing stack selected.")}
+
+## Workflow
+${r.workflow.map((step, i) => `${i + 1}. ${oneLine(step)}`).join("\n")}
+
+## Guardrails
+${bullets(r.guardrails, "No extra testing guardrails selected.")}
+
+## References
+- [Test strategy](references/test-strategy.md): read before planning test scope, pyramid ratios, coverage targets, or data cleanup.
+- [Test patterns](references/test-patterns.md): read before writing unit, integration, or browser E2E tests.
+- [Security and CI](references/security-and-ci.md): read before finishing, and run every required release gate.
+
+## Done when
+- Every workflow step above has been completed.
+- The real test suite has been executed and exact pass/fail results plus limitations are reported.
+- Every rule in the security and CI reference has been checked.`;
+}
+
+function testStrategyDoc(c: SkillConfig): string {
+  const t = c.testing ?? defaultTestingConfig();
+  return `# Test Strategy: ${oneLine(c.project.displayName)}
+
+## Profile and frameworks
+- Profile: ${t.profile}
+- Unit / Integration framework: ${UNIT_FRAMEWORK_LABELS[t.unitFramework]}
+- E2E browser framework: ${E2E_FRAMEWORK_LABELS[t.e2eFramework]}
+- API / DB verification tool: ${API_TOOL_LABELS[t.apiTool]}
+- Strictness level: ${t.strictness}
+- Coverage target: ${t.coverageTarget}%
+
+## Test pyramid
+| Layer | Target share | Purpose |
+|---|---|---|
+| Unit | ${t.pyramid.unitPct}% | Fast deterministic checks on pure logic and edge cases |
+| Integration | ${t.pyramid.integrationPct}% | Module wiring, API validation, and database isolation |
+| E2E Browser | ${t.pyramid.e2ePct}% | Critical user journeys from start to finish |
+
+## Isolation, mocking, and cleanup
+- Mocking policy: ${MOCKING_LABELS[t.mockingPolicy]}
+- Data isolation: ${ISOLATION_LABELS[t.dataIsolation]}
+- Anti-flaky policy: ${t.antiFlaky ? "enabled (no hard-coded sleep() calls)" : "standard"}
+- Real execution required: ${t.requireRealRun ? "yes (never claim tests passed without running them)" : "optional"}
+
+## CI quality gates
+${t.ciGate.length ? t.ciGate.map((g) => `- ${CI_GATE_LABELS[g]}`).join("\n") : "- No CI gates selected."}`;
+}
+
+function testPatternsDoc(c: SkillConfig): string {
+  const t = c.testing ?? defaultTestingConfig();
+  const sample = testingCodeSample(t);
+  const lang = t.unitFramework === "pytest" ? "python" : t.unitFramework === "go-test" ? "go" : "ts";
+  return `# Test Patterns and Anti-Flaky Rules
+
+${bullets(c.rules.components, "No pattern or anti-flaky rules were selected.")}
+
+## Reference blueprint (${sample.filename})
+\`\`\`${lang}
+${sample.code}
+\`\`\``;
+}
+
+function securityAndCiDoc(c: SkillConfig): string {
+  const t = c.testing ?? defaultTestingConfig();
+  return `# Security Testing and CI Release Gate
+
+## Required security checks
+${t.securityChecks.length ? t.securityChecks.map((s) => `- ${SECURITY_CHECK_LABELS[s]}`).join("\n") : "- No security checks selected."}
+
+## Verification rules
+${bullets(c.rules.accessibility.rules, "No security or release gate rules were selected.")}
+
+## Release gate checklist
+- Real execution: ${t.requireRealRun ? "Required — run commands and record exact results." : "Recommended before merge."}
+- CI gates: ${t.ciGate.length ? t.ciGate.map((g) => CI_GATE_LABELS[g]).join(", ") : "none configured"}.
+- Clean up all synthetic test records and temporary accounts in \`finally\` blocks.`;
+}
+
 /** Generated part of every package file, up to and including the end marker. */
 export function generateHeads(c: SkillConfig): FileMap {
   const wrap = (body: string) => `${START_MARK}\n\n${body}\n\n${END_MARK}`;
-  const bodies = [skillBody(c), designSystem(c), components(c), accessibility(c)];
-  return Object.fromEntries(PACKAGE_PATHS.map((path, i) => [path, (path === SKILL_PATH ? `${frontmatter(c)}\n` : "") + wrap(bodies[i])]));
+  const paths = packagePathsFor(c.project.builderType);
+  const bodies = isTestingConfig(c)
+    ? [testingSkillBody(c), testStrategyDoc(c), testPatternsDoc(c), securityAndCiDoc(c)]
+    : [skillBody(c), designSystem(c), components(c), accessibility(c)];
+  return Object.fromEntries(paths.map((path, i) => [path, (path === SKILL_PATH ? `${frontmatter(c)}\n` : "") + wrap(bodies[i])]));
 }
 
 /** Splits a file into its generated head and the user's own tail. head is null when the end marker is gone. */

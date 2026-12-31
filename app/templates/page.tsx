@@ -4,34 +4,38 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Badge, Field, Loading, PageHeader } from "@/components/ui";
 import { api, useLoad } from "@/lib/client";
-import { CATEGORIES } from "@/lib/constants";
+import { ALL_CATEGORIES, categoryLabel } from "@/lib/constants";
 import type { SkillTemplate } from "@/lib/templates";
+import { isTestingConfig } from "@/lib/testing";
 import type { ProjectDetail } from "@/lib/types";
 
 export default function TemplateLibraryPage() {
   const router = useRouter();
   const { data, error, reload } = useLoad<{ templates: SkillTemplate[] }>("/api/templates");
   const [query, setQuery] = useState("");
+  const [builderFilter, setBuilderFilter] = useState<"all" | "frontend" | "testing">("all");
   const [category, setCategory] = useState("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string>();
 
   const templates = data?.templates ?? [];
   const needle = query.trim().toLowerCase();
-  const shown = templates.filter(
-    (t) =>
+  const shown = templates.filter((t) => {
+    const tType = isTestingConfig(t.config) ? "testing" : "frontend";
+    return (
+      (builderFilter === "all" || tType === builderFilter) &&
       (category === "all" || t.category === category) &&
-      `${t.name} ${t.summary} ${t.modules.join(" ")}`.toLowerCase().includes(needle),
-  );
-
-  const catLabel = (value: string) => CATEGORIES.find(([v]) => v === value)?.[1] ?? value;
+      `${t.name} ${t.summary} ${t.modules.join(" ")}`.toLowerCase().includes(needle)
+    );
+  });
 
   async function applyTemplate(tpl: SkillTemplate) {
     setBusyId(tpl.id);
     setActionError(undefined);
     try {
       const created = await api<ProjectDetail>("/api/templates", "POST", { templateId: tpl.id });
-      router.push(`/skills/${created.project.id}/visual`);
+      const target = isTestingConfig(created.config) ? "testing" : "visual";
+      router.push(`/skills/${created.project.id}/${target}`);
     } catch (e) {
       setActionError((e as Error).message);
       setBusyId(null);
@@ -40,7 +44,7 @@ export default function TemplateLibraryPage() {
 
   return (
     <>
-      <PageHeader title="Template Library" description="Start from a curated, WCAG AA-checked skill template configured across M1–M3 modules.">
+      <PageHeader title="Template Library" description="Start from a curated Frontend (WCAG AA) or Testing (QA Strategy) template.">
         <Link className="btn btn-secondary" href="/skills/import">Import Skill</Link>
         <Link className="btn btn-primary" href="/skills/new">Create Custom Skill</Link>
       </PageHeader>
@@ -49,6 +53,20 @@ export default function TemplateLibraryPage() {
         <Loading error={error} retry={reload} />
       ) : (
         <div className="flex flex-col gap-5">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Builder type filter">
+            {([["all", "All"], ["frontend", "Frontend"], ["testing", "Testing"]] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={builderFilter === key}
+                className={`btn min-h-9 px-3 py-1 text-xs ${builderFilter === key ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setBuilderFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
             <Field label="Search templates">
               {(props) => (
@@ -56,7 +74,7 @@ export default function TemplateLibraryPage() {
                   {...props}
                   type="search"
                   className="input"
-                  placeholder="Dashboard, dark console, auth…"
+                  placeholder="Dashboard, dark console, QA, Playwright…"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -66,7 +84,7 @@ export default function TemplateLibraryPage() {
               {(props) => (
                 <select {...props} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="all">All categories</option>
-                  {CATEGORIES.map(([value, label]) => (
+                  {ALL_CATEGORIES.map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
@@ -79,20 +97,40 @@ export default function TemplateLibraryPage() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {shown.map((tpl) => {
+                const isTesting = isTestingConfig(tpl.config);
                 const c = tpl.config.designDna.colors;
+                const p = tpl.config.testing?.pyramid;
                 return (
                   <article key={tpl.id} className="card flex flex-col gap-3">
-                    <div aria-hidden="true" className="flex h-14 items-end gap-2 rounded-lg border border-line p-2" style={{ background: c.canvas }}>
-                      {[c.surface, c.primary, c.secondary, c.text].map((hex, i) => (
-                        <span key={i} className="size-7 rounded-md border border-line" style={{ background: hex }} />
-                      ))}
-                    </div>
+                    {isTesting && p ? (
+                      <div aria-hidden="true" className="flex h-14 flex-col justify-center gap-1.5 rounded-lg border border-line bg-subtle p-2.5">
+                        <div className="flex h-4 w-full overflow-hidden rounded border border-line bg-surface">
+                          <span className="bg-primary" style={{ width: `${p.unitPct}%` }} />
+                          <span className="bg-success" style={{ width: `${p.integrationPct}%` }} />
+                          <span className="bg-warning" style={{ width: `${p.e2ePct}%` }} />
+                        </div>
+                        <p className="font-mono text-[10px] text-muted">
+                          Unit {p.unitPct}% · Integration {p.integrationPct}% · E2E {p.e2ePct}%
+                        </p>
+                      </div>
+                    ) : (
+                      <div aria-hidden="true" className="flex h-14 items-end gap-2 rounded-lg border border-line p-2" style={{ background: c.canvas }}>
+                        {[c.surface, c.primary, c.secondary, c.text].map((hex, i) => (
+                          <span key={i} className="size-7 rounded-md border border-line" style={{ background: hex }} />
+                        ))}
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <h2 className="text-lg font-semibold">{tpl.name}</h2>
-                        <p className="text-xs text-muted">{catLabel(tpl.category)} · {tpl.config.designDna.name}</p>
+                        <p className="text-xs text-muted">
+                          {categoryLabel(tpl.category)} · {isTesting ? `${tpl.config.testing?.coverageTarget ?? 80}% coverage target` : tpl.config.designDna.name}
+                        </p>
                       </div>
-                      <Badge tone="success">Built-in</Badge>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge tone={isTesting ? "warning" : "neutral"}>{isTesting ? "Testing" : "Frontend"}</Badge>
+                        <Badge tone="success">Built-in</Badge>
+                      </div>
                     </div>
                     <p className="text-sm text-muted">{tpl.summary}</p>
                     <div className="flex flex-wrap gap-1.5">

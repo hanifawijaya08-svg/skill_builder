@@ -42,7 +42,7 @@ export default function Validate() {
 
   return (
     <>
-      <Stepper step={5} skillId={id} />
+      <Stepper step={5} skillId={id} builderType={detail.config.project.builderType} />
       <PageHeader title="Skill Validation Center" description={`Package checks for ${detail.project.slug}.`}>
         <Link className="btn btn-secondary" href={`/skills/${id}/instructions`}>Back to Editor</Link>
         <button type="button" className="btn btn-secondary" disabled={busy || !files.length} onClick={() => run(check)}>{busy ? "Checking…" : "Revalidate"}</button>

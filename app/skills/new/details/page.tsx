@@ -14,6 +14,7 @@ const empty: Metadata = { displayName: "", slug: "", description: "", category: 
 export default function NewDetails() {
   const router = useRouter();
   const [value, setValue] = useState<Metadata>(empty);
+  const [builderType, setBuilderType] = useState<"frontend" | "testing">("frontend");
   const [startMode, setStartMode] = useState("blank");
   const [builderMode, setBuilderMode] = useState<"guided" | "visual" | "ai">("guided");
   const [tagText, setTagText] = useState("");
@@ -25,14 +26,20 @@ export default function NewDetails() {
 
   useEffect(() => {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "{}");
-    const { startMode: mode, builderMode: bMode, tagText: tags, slugTouched: touched, ...rest } = saved;
+    const { builderType: bType, startMode: mode, builderMode: bMode, tagText: tags, slugTouched: touched, ...rest } = saved;
     const merged = { ...empty, ...rest };
     if (!touched) merged.slug = slugify(merged.displayName);
-    setValue(merged); setStartMode(mode ?? "blank"); setBuilderMode(bMode === "visual" || bMode === "ai" ? bMode : "guided"); setTagText(tags ?? ""); setSlugTouched(!!touched); setReady(true);
+    setValue(merged);
+    setBuilderType(bType === "testing" ? "testing" : "frontend");
+    setStartMode(mode ?? "blank");
+    setBuilderMode(bMode === "visual" || bMode === "ai" ? bMode : "guided");
+    setTagText(tags ?? "");
+    setSlugTouched(!!touched);
+    setReady(true);
   }, []);
   useEffect(() => {
-    if (ready) sessionStorage.setItem(KEY, JSON.stringify({ ...value, startMode, builderMode, tagText, slugTouched }));
-  }, [value, startMode, builderMode, tagText, slugTouched, ready]);
+    if (ready) sessionStorage.setItem(KEY, JSON.stringify({ ...value, builderType, startMode, builderMode, tagText, slugTouched }));
+  }, [value, builderType, startMode, builderMode, tagText, slugTouched, ready]);
   useUnsavedWarning(!!value.description);
 
   const change = (patch: Partial<Metadata>) => {
@@ -51,10 +58,18 @@ export default function NewDetails() {
     if (first) return document.querySelector<HTMLElement>(`main [name="${first}"]`)?.focus();
     setBusy(true);
     try {
-      const d = await api<ProjectDetail>("/api/skills", "POST", { ...value, startMode, builderMode });
+      const d = await api<ProjectDetail>("/api/skills", "POST", { ...value, builderType, startMode, builderMode });
       sessionStorage.removeItem(KEY);
       setReady(false);
-      const nextStep = stay ? "details" : builderMode === "ai" ? "ai" : builderMode === "visual" ? "visual" : "design";
+      const nextStep = stay
+        ? "details"
+        : builderType === "testing"
+          ? "testing"
+          : builderMode === "ai"
+            ? "ai"
+            : builderMode === "visual"
+              ? "visual"
+              : "design";
       router.replace(`/skills/${d.project.id}/${nextStep}`);
     } catch (e) {
       const err = e as RequestError;
@@ -66,15 +81,17 @@ export default function NewDetails() {
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); create(false); }} noValidate>
-      <Stepper step={2} />
+      <Stepper step={2} builderType={builderType} />
       <PageHeader title="Skill Metadata" description="Confirm the identity of your skill. The project is saved when you continue."><span className="text-sm text-muted" role="status">{busy ? "Saving…" : "Not saved yet"}</span></PageHeader>
       {failure && <Alert>{failure}</Alert>}
-      <MetadataForm value={value} errors={errors} tagText={tagText} onTagText={setTagText} onChange={change} />
+      <MetadataForm value={value} errors={errors} tagText={tagText} onTagText={setTagText} onChange={change} builderType={builderType} />
       <div className="mt-6 flex flex-wrap justify-between gap-3">
         <Link className="btn btn-secondary" href="/skills/new">Back to Create Skill</Link>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => create(true)}>Save Draft</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>Continue to Design DNA</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {builderType === "testing" ? "Continue to Test Strategy" : "Continue to Design DNA"}
+          </button>
         </div>
       </div>
     </form>
