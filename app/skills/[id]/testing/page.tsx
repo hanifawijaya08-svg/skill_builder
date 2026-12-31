@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useRegenerate } from "@/components/regenerate-dialog";
 import { SaveError, SavePill } from "@/components/save-status";
 import { TestingPreview } from "@/components/testing-preview";
 import { Alert, Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
@@ -25,6 +26,7 @@ const CI_KEYS: TestingCiGate[] = ["typecheck", "lint", "unit", "e2e", "build"];
 export default function TestingStrategyStudio() {
   const { id } = useParams<{ id: string }>();
   const p = useProject(id);
+  const { runRegenerate, dialog } = useRegenerate();
 
   if (!p.config) return <Loading error={p.error?.message} retry={p.load} />;
   const cfg = p.config.testing ?? defaultTestingConfig();
@@ -62,6 +64,23 @@ export default function TestingStrategyStudio() {
         <Link className="btn btn-primary" href={`/skills/${id}/validate`}>Validate &amp; Export</Link>
       </PageHeader>
       <SaveError error={p.error} reload={p.load} />
+      {p.detail?.stale && p.detail.files.length > 0 && (
+        <Alert tone="warning">
+          Instructions are out of date because settings changed.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={async () => {
+              if (await p.flush()) {
+                const updated = await runRegenerate(id);
+                if (updated) p.accept(updated);
+              }
+            }}
+          >
+            Regenerate instructions now
+          </button>
+        </Alert>
+      )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -260,6 +279,7 @@ export default function TestingStrategyStudio() {
           <TestingPreview config={cfg} />
         </div>
       </div>
+      {dialog}
     </>
   );
 }

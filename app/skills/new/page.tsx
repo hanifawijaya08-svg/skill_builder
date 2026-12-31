@@ -64,13 +64,13 @@ export default function CreateSkill() {
       </fieldset>
       <fieldset className="grid gap-3 md:grid-cols-3">
         <legend className="mb-2 font-semibold">Builder mode</legend>
-        <Choice name="mode" checked={builderMode === "guided"} onChange={() => setBuilderMode("guided")} title="Guided" note="Step by step" />
-        <Choice name="mode" checked={builderMode === "visual"} onChange={() => setBuilderMode("visual")} title={isTesting ? "Strategy Studio" : "Visual"} note={isTesting ? "Live Test Pyramid & code blueprint" : "Live Preview workspace (M2–M3)"} />
-        <Choice name="mode" checked={!isTesting && builderMode === "ai"} disabled={isTesting} onChange={() => setBuilderMode("ai")} title="AI-Assisted" note={isTesting ? "Frontend only (for now)" : "Prompt & image proposals with diff review (M4)"} />
+        <Choice name="mode" checked={builderMode === "guided"} onChange={() => setBuilderMode("guided")} title="Guided" note="Best for beginners — step-by-step form" />
+        <Choice name="mode" checked={builderMode === "visual"} onChange={() => setBuilderMode("visual")} title={isTesting ? "Strategy Studio" : "Visual"} note={isTesting ? "Live Test Pyramid & code blueprint" : "Edit design with Live Preview"} />
+        <Choice name="mode" checked={!isTesting && builderMode === "ai"} disabled={isTesting} onChange={() => setBuilderMode("ai")} title="AI-Assisted" note={isTesting ? "Frontend only (for now)" : "Draft proposals with diff review before applying"} />
       </fieldset>
       <div className="card flex flex-col gap-4">
-        <p className="text-sm"><strong>Target agent:</strong> Google Antigravity <Badge tone="warning">Runtime not yet verified</Badge></p>
-        <p className="text-sm text-muted">The result is a skill folder with SKILL.md and reference files. Compatibility must be tested in the agent before use.</p>
+        <p className="text-sm"><strong>Standard:</strong> Agent Skills <Badge tone="warning">Test results in your chosen platform</Badge></p>
+        <p className="text-sm text-muted">Export as an Agent Skills ZIP (Antigravity, Claude Code, Codex) or Combined Markdown (ChatGPT, Copilot) after validation.</p>
         <Field label="Skill Display Name (optional)" hint="You can confirm or change it in the next step.">
           {(p) => <input {...p} className="input" maxLength={80} placeholder={isTesting ? "Next.js QA Guardian" : "Modern Frontend Designer"} value={displayName} onChange={(e) => setName(e.target.value)} />}
         </Field>

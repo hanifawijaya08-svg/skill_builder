@@ -2,12 +2,42 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Alert, Field, PageHeader } from "@/components/ui";
+import { unzipSync } from "fflate";
+import { Alert, Badge, Field, PageHeader } from "@/components/ui";
 import { api } from "@/lib/client";
-import { ALL_CATEGORIES } from "@/lib/constants";
+import { ALL_CATEGORIES, ALL_PACKAGE_PATHS } from "@/lib/constants";
 import type { ProjectDetail } from "@/lib/types";
 
 const MAX_ZIP_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMPORT_SET = new Set<string>(ALL_PACKAGE_PATHS);
+
+type ZipPreviewItem = { path: string; status: "accepted" | "rejected"; reason?: string };
+
+function inspectZipPreview(bytes: Uint8Array): ZipPreviewItem[] {
+  try {
+    const entries = unzipSync(bytes);
+    const names = Object.keys(entries).filter((n) => !n.endsWith("/") && !n.startsWith("__MACOSX/") && !n.endsWith("/.DS_Store") && n !== ".DS_Store");
+    const firstSegments = names.map((n) => n.split("/")[0]);
+    const hasWrapper =
+      names.length > 0 &&
+      firstSegments.every((seg) => seg === firstSegments[0]) &&
+      names.every((n) => n.includes("/")) &&
+      firstSegments[0] !== "references";
+
+    return names.map((raw) => {
+      if (raw.includes("\\") || raw.startsWith("/") || raw.split("/").some((s) => s === ".." || s === ".")) {
+        return { path: raw, status: "rejected", reason: "Unsafe path traversal segment" };
+      }
+      const normalized = hasWrapper ? raw.slice(firstSegments[0].length + 1) : raw;
+      if (ALLOWED_IMPORT_SET.has(normalized)) {
+        return { path: normalized, status: "accepted" };
+      }
+      return { path: normalized, status: "rejected", reason: "Outside allowed skill file layout" };
+    });
+  } catch {
+    return [{ path: "(archive)", status: "rejected", reason: "Could not inspect ZIP archive" }];
+  }
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -24,6 +54,7 @@ export default function ImportSkillPage() {
   const [content, setContent] = useState("");
   const [zipBase64, setZipBase64] = useState("");
   const [zipName, setZipName] = useState("");
+  const [zipPreview, setZipPreview] = useState<ZipPreviewItem[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("other");
@@ -45,12 +76,14 @@ export default function ImportSkillPage() {
     if (file.size > MAX_ZIP_BYTES) {
       setZipBase64("");
       setZipName("");
+      setZipPreview([]);
       setError("The ZIP archive exceeds the 2 MB import limit.");
       return;
     }
     const buf = new Uint8Array(await file.arrayBuffer());
     setZipBase64(bytesToBase64(buf));
     setZipName(file.name);
+    setZipPreview(inspectZipPreview(buf));
   }
 
   async function submit(e: FormEvent) {
@@ -127,9 +160,21 @@ export default function ImportSkillPage() {
                 {(props) => <input {...props} type="file" accept=".zip,application/zip" className="input" onChange={onZipFile} />}
               </Field>
               {zipName && (
-                <p role="status" className="rounded-lg bg-subtle px-3 py-2 text-xs font-mono">
-                  Ready to import: {zipName}
-                </p>
+                <div role="status" className="flex flex-col gap-2 rounded-xl border border-line bg-subtle p-3 text-xs">
+                  <p className="font-mono font-semibold">Ready to import: {zipName}</p>
+                  {zipPreview.length > 0 && (
+                    <ul className="space-y-1">
+                      {zipPreview.map((item) => (
+                        <li key={`${item.status}-${item.path}`} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono break-all">{item.path}</span>
+                          <Badge tone={item.status === "accepted" ? "success" : "danger"}>
+                            {item.status === "accepted" ? "Will import" : `Rejected: ${item.reason}`}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           )}

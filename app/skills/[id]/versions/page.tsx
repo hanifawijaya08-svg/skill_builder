@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, Badge, Field, formatDate, Loading, PageHeader, Stepper } from "@/components/ui";
+import { diffSkillConfigs } from "@/lib/ai/diff";
 import { api, useLoad } from "@/lib/client";
 import type { ProjectDetail, SnapshotRow, SnapshotSource } from "@/lib/types";
 
@@ -17,6 +18,7 @@ export default function VersionHistory() {
   const detailLoad = useLoad<ProjectDetail>(`/api/skills/${id}`);
   const snapsLoad = useLoad<{ snapshots: SnapshotRow[] }>(`/api/skills/${id}/snapshots`);
   const [label, setLabel] = useState("");
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string }>();
 
@@ -33,6 +35,8 @@ export default function VersionHistory() {
   const builderType = detailLoad.data.config.project.builderType;
   const isTesting = builderType === "testing";
   const snapshots = snapsLoad.data.snapshots;
+  const previewSnap = previewId ? snapshots.find((s) => s.id === previewId) ?? null : null;
+  const previewDiffs = previewSnap ? diffSkillConfigs(detailLoad.data.config, previewSnap.config) : [];
 
   async function createCheckpoint(e: FormEvent) {
     e.preventDefault();
@@ -98,6 +102,41 @@ export default function VersionHistory() {
         </button>
       </form>
 
+      {previewSnap && (
+        <section aria-label="Snapshot comparison preview" className="card mb-6 flex flex-col gap-3 border-primary">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">Preview Changes: {previewSnap.label} (rev {previewSnap.revision})</h2>
+              <p className="text-xs text-muted">Comparing current configuration (rev {project.revision}) with the selected snapshot.</p>
+            </div>
+            <Badge tone="neutral">{previewDiffs.length} field difference(s)</Badge>
+          </div>
+          {!previewDiffs.length ? (
+            <p className="rounded-lg bg-subtle p-3 text-xs text-muted">No configuration differences detected.</p>
+          ) : (
+            <ul className="max-h-64 divide-y divide-line overflow-auto rounded-xl border border-line text-xs">
+              {previewDiffs.map((item) => (
+                <li key={item.path} className="flex flex-col gap-1 p-2.5">
+                  <span className="font-mono font-semibold text-ink break-all">{item.path}</span>
+                  <div className="flex flex-wrap gap-2 font-mono">
+                    <span className="rounded bg-danger-bg px-1.5 py-0.5 text-danger break-all">- {item.before}</span>
+                    <span className="rounded bg-success-bg px-1.5 py-0.5 text-success break-all">+ {item.after}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={() => restore(previewSnap)}>
+              Confirm Restore
+            </button>
+            <button type="button" className="btn btn-secondary text-xs" onClick={() => setPreviewId(null)}>
+              Close Preview
+            </button>
+          </div>
+        </section>
+      )}
+
       {!snapshots.length ? (
         <div className="card text-sm text-muted">No checkpoints yet. Save a manual checkpoint above or export a validated package.</div>
       ) : (
@@ -123,9 +162,14 @@ export default function VersionHistory() {
                       <td className="px-4 py-3">{s.files.length}</td>
                       <td className="px-4 py-3">{formatDate(s.created_at)}</td>
                       <td className="px-4 py-3">
-                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => restore(s)} aria-label={`Restore ${s.label}`}>
-                          Restore
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className="btn btn-secondary" onClick={() => setPreviewId(s.id)} aria-label={`Preview changes for ${s.label}`}>
+                            Preview Changes
+                          </button>
+                          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => restore(s)} aria-label={`Restore ${s.label}`}>
+                            Restore
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -144,9 +188,14 @@ export default function VersionHistory() {
                   </div>
                   <p className="text-xs text-muted">v{s.version} · rev {s.revision} · {s.files.length} file(s)</p>
                   <p className="text-xs text-muted">{formatDate(s.created_at)}</p>
-                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => restore(s)} aria-label={`Restore ${s.label}`}>
-                    Restore
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-secondary" onClick={() => setPreviewId(s.id)} aria-label={`Preview changes for ${s.label}`}>
+                      Preview Changes
+                    </button>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => restore(s)} aria-label={`Restore ${s.label}`}>
+                      Restore
+                    </button>
+                  </div>
                 </li>
               );
             })}

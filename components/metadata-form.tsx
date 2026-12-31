@@ -32,7 +32,7 @@ export function MetadataForm({ value, errors, tagText, onTagText, onChange, buil
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category" error={errors.category}>{(p) => <select {...p} name="category" className="input" value={value.category} onChange={(e) => onChange({ category: e.target.value })}><option value="">Choose…</option>{categories.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
           <Field label="Version" error={errors.version}>{(p) => <input {...p} name="version" className="input" value={value.version} onChange={(e) => onChange({ version: e.target.value })} />}</Field>
-          <Field label="Target AI Agent">{(p) => <input {...p} className="input bg-subtle" readOnly value="Google Antigravity" />}</Field>
+          <Field label="Skill Standard">{(p) => <input {...p} className="input bg-subtle" readOnly value="Agent Skills (choose platform on Export)" />}</Field>
           <Field label="Tags (optional)" hint="Comma separated, up to 8.">{(p) => <input {...p} name="tags" className="input" value={tagText} onChange={(e) => { onTagText(e.target.value); onChange({ tags: parseTags(e.target.value) }); }} />}</Field>
         </div>
       </div>

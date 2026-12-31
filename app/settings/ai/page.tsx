@@ -26,6 +26,7 @@ export default function AiSettingsPage() {
   const [testing, setTesting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "danger"; text: string }>();
   const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [testedMap, setTestedMap] = useState<Partial<Record<AiProviderId, TestResult & { testedAt: string }>>>({});
 
   if (!data) return <Loading error={error} retry={reload} />;
 
@@ -124,8 +125,17 @@ export default function AiSettingsPage() {
         model: effectiveModel,
       });
       setTestResult(res);
+      setTestedMap((prev) => ({
+        ...prev,
+        [activeProvider]: { ...res, testedAt: new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) },
+      }));
     } catch (err) {
-      setTestResult({ ok: false, provider: activeProvider, model: effectiveModel, latencyMs: 0, message: (err as Error).message });
+      const failRes: TestResult = { ok: false, provider: activeProvider, model: effectiveModel, latencyMs: 0, message: (err as Error).message };
+      setTestResult(failRes);
+      setTestedMap((prev) => ({
+        ...prev,
+        [activeProvider]: { ...failRes, testedAt: new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) },
+      }));
     } finally {
       setTesting(false);
     }
@@ -177,6 +187,19 @@ export default function AiSettingsPage() {
                     ? `Env fallback: ${p.envVar}`
                     : "No API key required"}
               </p>
+              {(() => {
+                const last = testedMap[p.id];
+                if (last?.ok) {
+                  return <Badge tone="success">Connection verified · {last.latencyMs}ms ({last.testedAt})</Badge>;
+                }
+                if (last && !last.ok) {
+                  return <Badge tone="danger">Test failed ({last.testedAt})</Badge>;
+                }
+                if (p.id !== "builtin" && p.configured) {
+                  return <Badge tone="neutral">Not tested yet</Badge>;
+                }
+                return null;
+              })()}
             </button>
           );
         })}
@@ -285,6 +308,10 @@ export default function AiSettingsPage() {
               {testResult.message}
             </Alert>
           )}
+
+          <p className="text-xs text-muted">
+            Testing or generating with external providers may consume your API quota. Built-in Heuristic runs locally at zero cost.
+          </p>
 
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>

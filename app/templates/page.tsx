@@ -16,6 +16,7 @@ export default function TemplateLibraryPage() {
   const [builderFilter, setBuilderFilter] = useState<"all" | "frontend" | "testing">("all");
   const [category, setCategory] = useState("all");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string>();
 
   const templates = data?.templates ?? [];
@@ -138,10 +139,33 @@ export default function TemplateLibraryPage() {
                         <Badge key={m} tone="neutral">{m}</Badge>
                       ))}
                     </div>
-                    <div className="mt-auto pt-2">
+                    {previewId === tpl.id && (
+                      <div className="rounded-xl border border-line bg-subtle p-3 text-xs">
+                        <p className="mb-1.5 font-semibold text-ink">Template preview</p>
+                        <p className="mb-2 text-muted">{tpl.config.project.description}</p>
+                        {isTesting && tpl.config.testing ? (
+                          <p className="font-mono text-ink">
+                            {tpl.config.testing.unitFramework} · {tpl.config.testing.e2eFramework} · {tpl.config.testing.strictness} ({tpl.config.testing.coverageTarget}% cov)
+                          </p>
+                        ) : (
+                          <p className="font-mono text-ink">
+                            {tpl.config.designDna.typography.fontFamily} · {tpl.config.layout?.template ?? "default"} layout · {tpl.config.motion?.preset ?? "none"} motion
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <div className="mt-auto flex flex-wrap gap-2 pt-2">
                       <button
                         type="button"
-                        className="btn btn-primary w-full"
+                        className="btn btn-secondary flex-1"
+                        aria-expanded={previewId === tpl.id}
+                        onClick={() => setPreviewId(previewId === tpl.id ? null : tpl.id)}
+                      >
+                        {previewId === tpl.id ? "Hide Preview" : "Preview Details"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary flex-1"
                         disabled={busyId === tpl.id}
                         onClick={() => applyTemplate(tpl)}
                         aria-label={`Use template ${tpl.name}`}

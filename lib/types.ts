@@ -149,6 +149,8 @@ export type ProjectRow = {
   version: string;
   status: "draft" | "validated" | "exported" | "archived";
   revision: number;
+  last_exported_revision?: number | null;
+  export_outdated?: boolean;
   created_at: string;
   updated_at: string;
 };

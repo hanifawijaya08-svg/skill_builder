@@ -200,9 +200,13 @@ export default function AiStudioPage() {
         <Stepper step={3} skillId={id} />
         <PageHeader
           title="AI Skill Generator"
-          description={`Generate, review diffs, and refine proposals for ${project.display_name}. Nothing changes until approved.`}
+          description={`Draft and review Design DNA & visual setting proposals for ${project.display_name}. Nothing changes until approved.`}
         >
-          <Badge tone="neutral">{activeSettings.active_provider} · {activeSettings.model}</Badge>
+          <Badge tone="neutral">
+            {activeSettings.active_provider === "builtin"
+              ? "Built-in · local (free)"
+              : `${activeSettings.active_provider} · ${activeSettings.model} (uses API quota)`}
+          </Badge>
           <Link className="btn btn-secondary" href="/settings/ai">AI Settings</Link>
           <Link className="btn btn-secondary" href={`/skills/${id}/visual`}>Visual Studio</Link>
           <Link className="btn btn-secondary" href={`/skills/${id}/versions`}>Versions</Link>
@@ -244,7 +248,16 @@ export default function AiStudioPage() {
               </select>
             )}
           </Field>
-          <Field label="Reference image (optional, PNG/JPEG/WebP ≤ 2 MB)" hint="Processed ephemerally — never saved to disk or database.">
+          <Field
+            label="Reference image (optional, PNG/JPEG/WebP ≤ 2 MB)"
+            hint={
+              activeSettings.active_provider === "builtin"
+                ? "Built-in Heuristic samples the dominant color locally in your browser — never sent externally."
+                : activeSettings.active_provider === "groq"
+                  ? "Groq text models use your prompt plus the dominant color sampled locally in your browser."
+                  : `Image is sent ephemerally to ${activeSettings.active_provider} (${activeSettings.model}) for this request only and is never stored.`
+            }
+          >
             {(props) => <input {...props} type="file" accept="image/png,image/jpeg,image/webp" className="input" onChange={onImageSelect} />}
           </Field>
         </div>

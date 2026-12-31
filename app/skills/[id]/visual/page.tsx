@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { LivePreview, type PreviewFocus, type PreviewTheme } from "@/components/live-preview";
+import { useRegenerate } from "@/components/regenerate-dialog";
 import { SaveError, SavePill } from "@/components/save-status";
-import { Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
+import { Alert, Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { AuthUiPanel, ComponentsPanel, EmbedsPanel, LayoutPanel, MotionPanel, ResponsivePanel } from "@/components/visual-panels";
 import { useProject } from "@/lib/client";
 import { autoFixColors, generateDarkPalette, textPairs } from "@/lib/contrast";
@@ -35,6 +36,7 @@ type PanelTab = (typeof TABS)[number][0];
 export default function VisualWorkspace() {
   const { id } = useParams<{ id: string }>();
   const p = useProject(id);
+  const { runRegenerate, dialog } = useRegenerate();
   const [tab, setTab] = useState<PanelTab>("dna");
   const [previewFocus, setPreviewFocus] = useState<PreviewFocus>("overview");
   const [paletteMode, setPaletteMode] = useState<PreviewTheme>("light");
@@ -90,6 +92,23 @@ export default function VisualWorkspace() {
         <Link className="btn btn-primary" href={`/skills/${id}/validate`}>Validate &amp; Export</Link>
       </PageHeader>
       <SaveError error={p.error} reload={p.load} />
+      {p.detail?.stale && p.detail.files.length > 0 && (
+        <Alert tone="warning">
+          Instructions are out of date because settings changed.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={async () => {
+              if (await p.flush()) {
+                const updated = await runRegenerate(id);
+                if (updated) p.accept(updated);
+              }
+            }}
+          >
+            Regenerate instructions now
+          </button>
+        </Alert>
+      )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[380px_1fr]">
         <section className="card flex min-w-0 flex-col gap-4" aria-label="Visual configuration">
@@ -423,6 +442,7 @@ export default function VisualWorkspace() {
           <LivePreview config={p.config} focus={previewFocus} onFocusChange={setPreviewFocus} theme={paletteMode} onThemeChange={setPaletteMode} />
         </div>
       </div>
+      {dialog}
     </>
   );
 }

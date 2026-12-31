@@ -284,19 +284,30 @@ try {
   await page.goto(`${BASE}/skills/${id}/visual`);
   await page.getByLabel("Interface font").fill("IBM Plex Sans");
   await saved();
+  const staleBannerVisible = await page.getByRole("button", { name: "Regenerate instructions now", exact: true }).isVisible();
   await page.goto(`${BASE}/skills/${id}/versions`);
+  await page.getByRole("button", { name: /Preview changes for Before font tweak/i }).first().click();
+  const snapPreviewOk = await page.getByRole("region", { name: "Snapshot comparison preview" }).isVisible();
+  await btn("Close Preview").click();
   await page.getByRole("button", { name: "Restore Before font tweak" }).first().click();
   await page.getByText("Pre-restore").first().waitFor();
   await shot("versions");
-  check("version history saves checkpoint and creates Pre-restore backup on restore", true);
+  check("version history previews diff, shows stale banner in Visual Studio and creates Pre-restore backup", snapPreviewOk && staleBannerVisible);
 
-  // M2a: Individual file & Design Tokens export
+  // M2a: Individual file, Design Tokens & Multi-Platform Combined Markdown export
   await page.goto(`${BASE}/skills/${id}/export`);
   const [tokenDl] = await Promise.all([page.waitForEvent("download"), btn("Export Tokens JSON").click()]);
+  await page.getByRole("group", { name: "Export target platform" }).getByRole("button", { name: /ChatGPT/i }).click();
+  const [mdDl] = await Promise.all([page.waitForEvent("download"), btn("Download Combined .md").click()]);
+  const mdText = readFileSync(await mdDl.path(), "utf8");
   check(
-    "export page downloads tokens JSON and shows per-file download",
-    tokenDl.suggestedFilename().endsWith("-tokens.json") && (await btn("Download").count()) === 4,
-    tokenDl.suggestedFilename(),
+    "export page downloads tokens JSON, per-file downloads and ChatGPT Combined Markdown",
+    tokenDl.suggestedFilename().endsWith("-tokens.json") &&
+      (await btn("Download").count()) === 4 &&
+      mdDl.suggestedFilename().endsWith("-chatgpt.md") &&
+      mdText.includes("ChatGPT Combined Skill") &&
+      !mdText.includes("<!-- generated:start -->"),
+    mdDl.suggestedFilename(),
   );
 
   // M2a: Duplicate & Archive / Restore in My Skills
@@ -315,10 +326,12 @@ try {
   // M3b: Template Library (/templates)
   await page.goto(`${BASE}/templates`);
   await page.getByLabel("Search templates").fill("Developer Console");
+  await btn("Preview Details").click();
+  const tplPreviewOk = await page.getByText("Template preview").isVisible();
   await page.getByRole("button", { name: "Use template Developer Console Dark" }).click();
   await page.waitForURL("**/skills/*/visual");
   await page.getByLabel("Live preview").waitFor();
-  check("template library searches and creates a project in Visual Workspace", true);
+  check("template library previews, searches and creates a project in Visual Workspace", tplPreviewOk);
 
   // M3b: Safe Skill Import (/skills/import)
   await page.goto(`${BASE}/skills/import`);
@@ -365,9 +378,10 @@ try {
   await page.getByText("Saved AI provider settings.").waitFor();
   await btn("Test Connection").click();
   await page.getByText("Built-in Heuristic engine is ready.").waitFor();
+  const verifiedBadgeOk = await page.getByText(/Connection verified/i).first().isVisible();
   check(
     "AI provider settings vault, get-key links, clearable rate input, card selection and test connection work",
-    keyNotLeaked && rateCleared && geminiHrefOk && groqHrefOk && noBuiltinKeyLink,
+    keyNotLeaked && rateCleared && geminiHrefOk && groqHrefOk && noBuiltinKeyLink && verifiedBadgeOk,
   );
 
   await page.goto(`${BASE}/skills/${id}/ai`);

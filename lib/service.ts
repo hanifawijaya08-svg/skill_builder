@@ -194,7 +194,22 @@ export function makeService(store: Store) {
 
     async listProjects() {
       const all = await store.list<ProjectRow>("skill_projects");
-      return all.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id));
+      const exports = await store.list<Pick<ExportRow, "project_id" | "revision">>("export_snapshots");
+      const latestExportByProject = new Map<string, number>();
+      for (const exp of exports) {
+        const prev = latestExportByProject.get(exp.project_id);
+        if (prev === undefined || exp.revision > prev) latestExportByProject.set(exp.project_id, exp.revision);
+      }
+      return all
+        .map((p) => {
+          const lastRev = latestExportByProject.get(p.id) ?? null;
+          return {
+            ...p,
+            last_exported_revision: lastRev,
+            export_outdated: lastRev !== null && lastRev < p.revision,
+          };
+        })
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id));
     },
 
     async createProject(input: NewProject) {

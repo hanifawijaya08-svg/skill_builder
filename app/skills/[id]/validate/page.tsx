@@ -53,8 +53,15 @@ export default function Validate() {
       {stale && files.length > 0 && <Alert tone="warning">Settings changed after the files were generated, so export is locked. <button type="button" className="font-semibold underline" onClick={() => run(async () => ((await runRegenerate(id)) ? check() : null))}>Regenerate and revalidate</button></Alert>}
       {report && (
         <>
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+            <Badge tone={report.errors ? "danger" : "success"}>
+              {report.errors ? `Package check blocked (${report.errors} errors)` : "Package format check passed"}
+            </Badge>
+            <Badge tone="neutral">Revision checked: rev {report.revision}</Badge>
+            <Badge tone="warning">Platform runtime test: not yet performed</Badge>
+          </div>
           <div role="status" aria-live="polite" className="mb-4">
-            <Alert tone={report.errors ? "danger" : report.warnings ? "warning" : "success"}>{report.errors} error(s), {report.warnings} warning(s), {findings.filter((f) => f.passed).length} of {findings.length} checks passed. {report.errors ? "Export is blocked." : ""}</Alert>
+            <Alert tone={report.errors ? "danger" : report.warnings ? "warning" : "success"}>{report.errors} error(s), {report.warnings} warning(s), {findings.filter((f) => f.passed).length} of {findings.length} checks passed on rev {report.revision}. {report.errors ? "Export is blocked." : ""}</Alert>
           </div>
           <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter findings">
             {FILTERS.map(([name, test]) => <button key={name} type="button" aria-pressed={filter === name} className={`btn ${filter === name ? "btn-primary" : "btn-secondary"}`} onClick={() => setFilter(name)}>{name} ({findings.filter(test).length})</button>)}
@@ -77,7 +84,7 @@ export default function Validate() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">Info: these are format checks. Runtime compatibility with Google Antigravity is not tested by this app.</p>
+          <p className="mt-4 text-sm text-muted">Info: Package format checks do not verify runtime behavior in ChatGPT, Claude, Codex, Copilot, or Antigravity, nor prove that generated UI code meets WCAG.</p>
         </>
       )}
       {dialog}

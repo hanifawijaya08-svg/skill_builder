@@ -42,7 +42,7 @@ export default function Dashboard() {
                       <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                         <p className="font-semibold">{s.display_name}</p>
                         <p className="truncate text-sm text-muted" title={s.description}>{s.description}</p>
-                        <p className="text-xs text-muted">Google Antigravity · {formatDate(s.updated_at)}</p>
+                        <p className="text-xs text-muted">Agent Skills standard · rev {s.revision} · {formatDate(s.updated_at)}</p>
                       </div>
                       <StatusBadge status={s.status} />
                       <Link className="btn btn-secondary" href={`/skills/${s.id}`} aria-label={`Open ${s.display_name}`}>Open</Link>
@@ -63,12 +63,11 @@ export default function Dashboard() {
           <section className="card" aria-labelledby="builders">
             <h2 id="builders" className="mb-2 text-lg font-semibold">Builder Availability</h2>
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
-              <li><strong>Frontend Skill Builder</strong>: available (Guided mode)</li>
-              <li><strong>Visual builder</strong>: available (M2 — Layout, Components, Responsive, Auth UI &amp; Live Preview)</li>
-              <li><strong>Advanced builder (M3)</strong>: available — Motion, Embeds, Templates &amp; Safe Import</li>
-              <li><strong>AI-assisted builder (M4)</strong>: available — Prompt &amp; Image Proposals, Diff Review &amp; Refinement Chat</li>
-              <li><strong>Testing Skill Builder (Phase 2)</strong>: available — Test Strategy, Pyramid Preview, QA Rules &amp; Validator</li>
-              <li className="text-muted">Documentation Skill Builder (Phase 3): roadmap</li>
+              <li><strong>Guided Setup</strong>: available — step-by-step setup for tokens, rules, validation, and export</li>
+              <li><strong>Visual Appearance Studio</strong>: available — colors (Light/Dark + Auto-Fix Contrast), layout, components, motion, and embeds with Live Preview</li>
+              <li><strong>AI Proposal Studio</strong>: available — draft and refine designs from prompts or reference images with diff review before applying</li>
+              <li><strong>Testing &amp; QA Studio</strong>: available — test strategies, pyramid targets, anti-flaky rules, and security release gates</li>
+              <li className="text-muted"><strong>Documentation Skill Builder</strong>: planned on roadmap</li>
             </ul>
           </section>
         </div>
