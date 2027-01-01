@@ -40,8 +40,10 @@ export type Rules = {
   workflow: string[];
   accessibility: { level: "WCAG 2.2 AA"; rules: string[] };
 };
+export type NavStyle = "sidebar-full" | "sidebar-rail" | "hybrid-top-sidebar" | "top-bar" | "floating-pill";
 export type LayoutConfig = {
   template: "dashboard" | "sidebar" | "top-nav" | "split" | "full-width" | "centered" | "landing";
+  navStyle?: NavStyle;
   sidebarWidth: number;
   headerHeight: number;
   containerMaxWidth: number;

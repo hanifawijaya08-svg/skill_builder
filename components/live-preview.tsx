@@ -1,7 +1,7 @@
 "use client";
 import { useState, type CSSProperties } from "react";
 import { resolvePreviewFont } from "@/lib/fonts";
-import { resolvedVisual } from "@/lib/visual-defaults";
+import { NAV_STYLE_LABELS, resolvedNavStyle, resolvedVisual } from "@/lib/visual-defaults";
 import type { SkillConfig } from "@/lib/types";
 
 export type PreviewFocus = "overview" | "components" | "layout" | "auth" | "motion" | "embeds";
@@ -38,6 +38,8 @@ export function LivePreview({
   const [replayKey, setReplayKey] = useState(0);
   const [simulateReduced, setSimulateReduced] = useState(false);
   const [simulateFallback, setSimulateFallback] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const focus = controlledFocus ?? internalFocus;
   const setFocus = (next: PreviewFocus) => {
@@ -175,21 +177,12 @@ export function LivePreview({
         ? "grid-cols-1"
         : "grid-cols-2";
 
-  const showSidebar =
-    (layout.template === "dashboard" || layout.template === "sidebar") &&
-    !(viewport === "desktop" && resp.desktopLayout === "top-nav-grid");
+  const navStyle = resolvedNavStyle(layout);
+  const hasSidebar = navStyle === "sidebar-full" || navStyle === "sidebar-rail" || navStyle === "hybrid-top-sidebar";
+  const isFullHeightSidebar = navStyle === "sidebar-full" || navStyle === "sidebar-rail";
+  const canCollapse = navStyle === "sidebar-rail" || layout.collapsibleSidebar;
+  const railActive = canCollapse && sidebarCollapsed;
   const isSplit = layout.template === "split";
-  const layoutBodyCols =
-    viewport === "mobile"
-      ? "grid-cols-1"
-      : isSplit
-        ? "grid-cols-2"
-        : showSidebar
-          ? viewport === "tablet" && resp.tabletLayout === "two-column"
-            ? "grid-cols-1"
-            : "grid-cols-[140px_1fr]"
-          : "grid-cols-1";
-
   const layoutCardsCols =
     viewport === "mobile"
       ? resp.mobileLayout === "compact-grid"
@@ -310,42 +303,229 @@ export function LivePreview({
             </div>
           )}
 
-          {focus === "layout" && (
-            <div className="flex flex-col gap-3">
-              <div style={{ ...cardStyle, minHeight: Math.min(64, layout.headerHeight) }} className="flex flex-wrap items-center justify-between gap-2">
-                <strong style={{ fontWeight: d.typography.headingWeight }} className="text-sm">{layout.template.toUpperCase()} Header</strong>
-                <span style={{ color: palette.secondary, fontFamily: "var(--pv-mono)" }} className="text-xs">
-                  {layout.headerHeight}px · {layout.stickyHeader ? "sticky" : "static"} · {viewport}
-                </span>
-              </div>
-              {viewport === "mobile" && (
-                <div style={cardStyle} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold">Mobile nav: {layout.mobileNav}</span>
-                  <span style={{ color: palette.secondary }}>{hideSecondary ? "Secondary hidden" : "All panels shown"}</span>
-                </div>
-              )}
-              <div className={`grid gap-3 ${layoutBodyCols}`}>
-                {showSidebar && !(viewport === "mobile" && hideSecondary) && (
-                  <div style={cardStyle} className="flex flex-col gap-2 text-xs">
-                    <span className="font-semibold">
-                      {viewport === "mobile" ? `Menu (${layout.mobileNav})` : `Sidebar (${layout.sidebarWidth}px${layout.collapsibleSidebar ? " · collapsible" : ""})`}
-                    </span>
-                    <span style={{ background: palette.primary, color: palette.onPrimary, borderRadius: "var(--pv-radius-sm)" }} className="px-2 py-1">Dashboard</span>
-                    <span style={{ color: palette.secondary }} className="px-2 py-1">Projects</span>
-                    <span style={{ color: palette.secondary }} className="px-2 py-1">Tokens</span>
+          {focus === "layout" && (() => {
+            const navItems = ["Dashboard", "Projects", "Analytics", "Settings"];
+            const renderSidebar = (compactRail: boolean) => (
+              <aside
+                aria-label="Preview left sidebar"
+                style={{
+                  background: palette.surface,
+                  borderColor: palette.border,
+                  borderRadius: "var(--pv-radius)",
+                }}
+                className="flex min-w-0 flex-col justify-between gap-3 border p-2 text-xs transition-all"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-1 px-1 pb-1 border-b" style={{ borderColor: palette.border }}>
+                    <span className="truncate font-semibold">{compactRail ? "SB" : "Brand"}</span>
+                    {canCollapse && (
+                      <button
+                        type="button"
+                        aria-label={railActive ? "Expand sidebar" : "Collapse sidebar"}
+                        aria-expanded={!railActive}
+                        onClick={() => setSidebarCollapsed((v) => !v)}
+                        style={{ borderColor: palette.border }}
+                        className="rounded border px-1.5 py-0.5 text-[10px] font-bold hover:opacity-80"
+                      >
+                        {railActive ? "»" : "«"}
+                      </button>
+                    )}
                   </div>
-                )}
-                <div className={`grid gap-2 ${layoutCardsCols}`}>
-                  {(isSplit ? ["Left Pane", "Right Pane"] : hideSecondary ? ["Primary Panel"] : ["Card A", "Card B", "Card C"]).map((label) => (
-                    <div key={label} style={cardStyle} className="text-xs">
-                      <p className="font-semibold">{label}</p>
-                      <p style={{ color: palette.secondary }} className="mt-1">Grid {layout.gridColumns} cols · max {layout.containerMaxWidth}px</p>
-                    </div>
+                  {navItems.map((item, idx) => (
+                    <span
+                      key={item}
+                      title={item}
+                      style={
+                        idx === 0
+                          ? { background: palette.primary, color: palette.onPrimary, borderRadius: "var(--pv-radius-sm)" }
+                          : { color: palette.secondary }
+                      }
+                      className={`flex items-center gap-1.5 px-2 py-1 ${compactRail ? "justify-center" : ""}`}
+                    >
+                      <span aria-hidden="true" className="inline-block size-2 shrink-0 rounded-full bg-current opacity-80" />
+                      {!compactRail && <span className="truncate">{item}</span>}
+                    </span>
                   ))}
                 </div>
+                <div className="border-t pt-1.5 px-1 text-[10px]" style={{ borderColor: palette.border, color: palette.secondary }}>
+                  {compactRail ? "●" : `Sidebar ${layout.sidebarWidth}px`}
+                </div>
+              </aside>
+            );
+
+            const cardsGrid = (
+              <div className={`grid min-w-0 gap-2 ${isSplit && viewport !== "mobile" ? "grid-cols-2" : layoutCardsCols}`}>
+                {(isSplit ? ["Left Pane", "Right Pane"] : hideSecondary ? ["Primary Panel"] : ["Card A", "Card B", "Card C"]).map((label) => (
+                  <div key={label} style={cardStyle} className="min-w-0 text-xs">
+                    <p className="font-semibold">{label}</p>
+                    <p style={{ color: palette.secondary }} className="mt-1 break-words">Grid {layout.gridColumns} cols · max {layout.containerMaxWidth}px</p>
+                  </div>
+                ))}
               </div>
-            </div>
-          )}
+            );
+
+            const headerBar = (
+              <div
+                style={{
+                  ...cardStyle,
+                  minHeight: Math.min(56, layout.headerHeight),
+                  padding: "10px 12px",
+                }}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <strong style={{ fontWeight: d.typography.headingWeight }} className="text-sm">
+                  {layout.template.toUpperCase()} Header
+                </strong>
+                <span style={{ color: palette.secondary, fontFamily: "var(--pv-mono)" }} className="text-[11px]">
+                  {NAV_STYLE_LABELS[navStyle]} · {layout.headerHeight}px · {layout.stickyHeader ? "sticky" : "static"}
+                </span>
+              </div>
+            );
+
+            if (viewport === "mobile") {
+              return (
+                <div className="flex flex-col gap-3">
+                  <div style={{ ...cardStyle, padding: "10px 12px" }} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      {layout.mobileNav === "drawer" && (
+                        <button
+                          type="button"
+                          aria-expanded={mobileDrawerOpen}
+                          onClick={() => setMobileDrawerOpen((o) => !o)}
+                          style={{ borderColor: palette.border, borderRadius: "var(--pv-radius-sm)" }}
+                          className="border px-2 py-1 font-semibold"
+                        >
+                          Menu
+                        </button>
+                      )}
+                      <strong className="text-sm">{layout.template.toUpperCase()}</strong>
+                    </div>
+                    <span style={{ color: palette.secondary }} className="text-[11px]">Mobile: {layout.mobileNav}</span>
+                  </div>
+                  {layout.mobileNav === "drawer" && mobileDrawerOpen && (
+                    <div style={{ ...cardStyle, padding: "10px 12px" }} className="flex flex-wrap gap-1.5 text-xs">
+                      {navItems.map((item, idx) => (
+                        <span
+                          key={item}
+                          style={idx === 0 ? { background: palette.primary, color: palette.onPrimary, borderRadius: "var(--pv-radius-sm)" } : { borderColor: palette.border, borderRadius: "var(--pv-radius-sm)" }}
+                          className="border px-2 py-1"
+                        >
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {layout.mobileNav === "top-menu" && (
+                    <div style={{ ...cardStyle, padding: "8px 10px" }} className="flex gap-2 overflow-x-auto text-xs">
+                      {navItems.map((item, idx) => (
+                        <span key={item} className="shrink-0 font-medium" style={idx === 0 ? { color: palette.primary } : { color: palette.secondary }}>
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {cardsGrid}
+                  {layout.mobileNav === "bottom-bar" && (
+                    <nav aria-label="Preview bottom bar" style={{ ...cardStyle, padding: "8px 6px" }} className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                      {["Home", "Work", "Alerts", "Me"].map((item, idx) => (
+                        <span key={item} style={idx === 0 ? { color: palette.primary, fontWeight: 700 } : { color: palette.secondary }}>
+                          {item}
+                        </span>
+                      ))}
+                    </nav>
+                  )}
+                </div>
+              );
+            }
+
+            if (isFullHeightSidebar && hasSidebar) {
+              return (
+                <div
+                  className="grid min-h-[210px] gap-3"
+                  style={{ gridTemplateColumns: railActive ? "54px minmax(0, 1fr)" : "148px minmax(0, 1fr)" }}
+                >
+                  {renderSidebar(railActive)}
+                  <div className="flex min-w-0 flex-col gap-3">
+                    {headerBar}
+                    {cardsGrid}
+                  </div>
+                </div>
+              );
+            }
+
+            if (navStyle === "hybrid-top-sidebar" && hasSidebar) {
+              return (
+                <div className="flex flex-col gap-3">
+                  <div style={{ ...cardStyle, padding: "10px 12px" }} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <strong className="text-sm">{layout.template.toUpperCase()}</strong>
+                      <span style={{ borderColor: palette.border, color: palette.secondary, borderRadius: "var(--pv-radius-sm)" }} className="border px-2 py-0.5 text-[11px]">
+                        Search…
+                      </span>
+                    </div>
+                    <span style={{ color: palette.secondary, fontFamily: "var(--pv-mono)" }} className="text-[11px]">
+                      {NAV_STYLE_LABELS[navStyle]} · {layout.headerHeight}px
+                    </span>
+                  </div>
+                  <div
+                    className="grid min-h-[160px] gap-3"
+                    style={{ gridTemplateColumns: railActive ? "54px minmax(0, 1fr)" : "140px minmax(0, 1fr)" }}
+                  >
+                    {renderSidebar(railActive)}
+                    {cardsGrid}
+                  </div>
+                </div>
+              );
+            }
+
+            if (navStyle === "floating-pill") {
+              return (
+                <div className="flex flex-col gap-4">
+                  <div className="flex justify-center">
+                    <nav
+                      aria-label="Preview floating navbar"
+                      style={{
+                        background: palette.surface,
+                        borderColor: palette.border,
+                        boxShadow: "0 8px 20px rgba(15, 23, 42, 0.12)",
+                      }}
+                      className="flex flex-wrap items-center gap-3 rounded-full border px-4 py-2 text-xs"
+                    >
+                      <strong>{layout.template.toUpperCase()}</strong>
+                      <span style={{ color: palette.secondary }}>Features</span>
+                      <span style={{ color: palette.secondary }}>Pricing</span>
+                      <span style={{ color: palette.secondary }}>Docs</span>
+                      <span style={{ background: palette.primary, color: palette.onPrimary }} className="rounded-full px-2.5 py-0.5 font-semibold">
+                        Get Started
+                      </span>
+                    </nav>
+                  </div>
+                  {cardsGrid}
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex flex-col gap-3">
+                <nav
+                  aria-label="Preview top navbar"
+                  style={{ ...cardStyle, padding: "10px 14px" }}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <strong className="text-sm">{layout.template.toUpperCase()}</strong>
+                    <span style={{ color: palette.primary, fontWeight: 600 }}>Overview</span>
+                    <span style={{ color: palette.secondary }}>Projects</span>
+                    <span style={{ color: palette.secondary }}>Reports</span>
+                  </div>
+                  <span style={{ background: palette.primary, color: palette.onPrimary, borderRadius: "var(--pv-radius-sm)" }} className="px-2.5 py-1 font-semibold">
+                    New Action
+                  </span>
+                </nav>
+                {cardsGrid}
+              </div>
+            );
+          })()}
 
           {focus === "auth" && (() => {
             const auth = v.authUi;

@@ -176,11 +176,17 @@ try {
 
   // M2b: Interactive Layout, Components & Responsive designers + persistence + enriched generation
   await page.getByRole("tab", { name: "Layout", exact: true }).click();
+  await btn("Desktop").click();
+  await page.getByRole("group", { name: "Layout and navbar presets" }).getByRole("button", { name: /Full-Height Left Sidebar/i }).click();
+  const fullSidebarVisible = await page.getByRole("complementary", { name: "Preview left sidebar" }).isVisible();
+  await page.getByRole("group", { name: "Layout and navbar presets" }).getByRole("button", { name: /Collapsible Icon Rail/i }).click();
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  const railCollapsedOk = await page.getByRole("button", { name: "Expand sidebar", exact: true }).isVisible();
   await page.getByLabel("Layout template").selectOption("top-nav");
   await page.getByLabel("Grid columns").selectOption("8");
   await saved();
   const previewText = await page.getByLabel("Live preview").innerText();
-  const layoutPreviewOk = previewText.includes("TOP-NAV") && previewText.includes("Grid 8 cols");
+  const layoutPreviewOk = fullSidebarVisible && railCollapsedOk && previewText.includes("TOP-NAV") && previewText.includes("Grid 8 cols");
 
   await page.getByRole("tab", { name: "Components", exact: true }).click();
   await page.getByLabel("Button variant").selectOption("outline");

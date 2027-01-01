@@ -11,7 +11,7 @@ import { AuthUiPanel, ComponentsPanel, EmbedsPanel, LayoutPanel, MotionPanel, Re
 import { useProject } from "@/lib/client";
 import { autoFixColors, generateDarkPalette, textPairs } from "@/lib/contrast";
 import type { Colors, DesignDna } from "@/lib/types";
-import { resolvedVisual } from "@/lib/visual-defaults";
+import { resolvedNavStyle, resolvedVisual } from "@/lib/visual-defaults";
 
 const COLOR_FIELDS: [keyof Colors, string][] = [
   ["canvas", "Canvas"],
@@ -349,7 +349,19 @@ export default function VisualWorkspace() {
             <LayoutPanel
               value={v.layout}
               isConfigured={Boolean(p.config.layout)}
-              onChange={(layout) => p.change((c) => ({ ...c, layout }))}
+              onChange={(layout) =>
+                p.change((c) => {
+                  const navStyle = resolvedNavStyle(layout);
+                  const isSidebarNav = navStyle === "sidebar-full" || navStyle === "sidebar-rail" || navStyle === "hybrid-top-sidebar";
+                  return {
+                    ...c,
+                    layout,
+                    ...(c.responsive
+                      ? { responsive: { ...c.responsive, desktopLayout: isSidebarNav ? "sidebar-grid" : "top-nav-grid" } }
+                      : {}),
+                  };
+                })
+              }
             />
           )}
 

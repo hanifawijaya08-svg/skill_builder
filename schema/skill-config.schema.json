@@ -121,6 +121,7 @@
       "required": ["template", "sidebarWidth", "headerHeight", "containerMaxWidth", "gridColumns", "stickyHeader", "collapsibleSidebar", "mobileNav"],
       "properties": {
         "template": { "enum": ["dashboard", "sidebar", "top-nav", "split", "full-width", "centered", "landing"] },
+        "navStyle": { "enum": ["sidebar-full", "sidebar-rail", "hybrid-top-sidebar", "top-bar", "floating-pill"] },
         "sidebarWidth": { "type": "integer", "minimum": 180, "maximum": 360 },
         "headerHeight": { "type": "integer", "minimum": 48, "maximum": 96 },
         "containerMaxWidth": { "type": "integer", "minimum": 960, "maximum": 1600 },

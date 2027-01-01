@@ -114,6 +114,7 @@ const components = (c: SkillConfig) => {
     parts.push([
       "## Layout",
       `- Template: ${oneLine(l.template)}`,
+      ...(l.navStyle ? [`- Navigation style: ${oneLine(l.navStyle)}`] : []),
       `- Sidebar width: ${l.sidebarWidth}px (collapsible: ${l.collapsibleSidebar ? "yes" : "no"})`,
       `- Header height: ${l.headerHeight}px (sticky: ${l.stickyHeader ? "yes" : "no"})`,
       `- Content container max width: ${l.containerMaxWidth}px`,

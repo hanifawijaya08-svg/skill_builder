@@ -2,8 +2,84 @@
 import { useState } from "react";
 import { Alert, Badge, Field } from "@/components/ui";
 import { HTTPS_ORIGIN_RE } from "@/lib/schema";
-import type { AuthUiConfig, ComponentsConfig, EmbedsConfig, LayoutConfig, MotionConfig, ResponsiveConfig } from "@/lib/types";
-import { DEFAULT_AUTH_UI, DEFAULT_COMPONENTS, DEFAULT_EMBEDS, DEFAULT_LAYOUT, DEFAULT_MOTION, DEFAULT_RESPONSIVE, MOTION_PRESETS } from "@/lib/visual-defaults";
+import type { AuthUiConfig, ComponentsConfig, EmbedsConfig, LayoutConfig, MotionConfig, NavStyle, ResponsiveConfig } from "@/lib/types";
+import {
+  DEFAULT_AUTH_UI,
+  DEFAULT_COMPONENTS,
+  DEFAULT_EMBEDS,
+  DEFAULT_LAYOUT,
+  DEFAULT_MOTION,
+  DEFAULT_RESPONSIVE,
+  defaultNavStyleForTemplate,
+  LAYOUT_NAV_PRESETS,
+  MOTION_PRESETS,
+  NAV_STYLE_LABELS,
+  resolvedNavStyle,
+} from "@/lib/visual-defaults";
+
+function NavSketch({ kind }: { kind: "sidebar-full" | "sidebar-rail" | "hybrid" | "top-bar" | "floating-pill" | "split" }) {
+  if (kind === "sidebar-full") {
+    return (
+      <span aria-hidden="true" className="grid h-10 w-full grid-cols-[18px_1fr] gap-1 rounded-md border border-line bg-subtle p-1">
+        <span className="rounded-sm bg-primary/80" />
+        <span className="flex flex-col gap-1">
+          <span className="h-2 rounded-sm bg-field/40" />
+          <span className="flex-1 rounded-sm bg-surface" />
+        </span>
+      </span>
+    );
+  }
+  if (kind === "sidebar-rail") {
+    return (
+      <span aria-hidden="true" className="grid h-10 w-full grid-cols-[10px_1fr] gap-1 rounded-md border border-line bg-subtle p-1">
+        <span className="flex flex-col gap-0.5 rounded-sm bg-primary/80 p-0.5">
+          <span className="h-1 rounded-full bg-white/80" />
+          <span className="h-1 rounded-full bg-white/50" />
+        </span>
+        <span className="flex flex-col gap-1">
+          <span className="h-2 rounded-sm bg-field/40" />
+          <span className="flex-1 rounded-sm bg-surface" />
+        </span>
+      </span>
+    );
+  }
+  if (kind === "hybrid") {
+    return (
+      <span aria-hidden="true" className="flex h-10 w-full flex-col gap-1 rounded-md border border-line bg-subtle p-1">
+        <span className="h-2 w-full rounded-sm bg-primary/80" />
+        <span className="grid flex-1 grid-cols-[16px_1fr] gap-1">
+          <span className="rounded-sm bg-primary/40" />
+          <span className="rounded-sm bg-surface" />
+        </span>
+      </span>
+    );
+  }
+  if (kind === "floating-pill") {
+    return (
+      <span aria-hidden="true" className="flex h-10 w-full flex-col items-center gap-1 rounded-md border border-line bg-subtle p-1">
+        <span className="h-2.5 w-3/4 rounded-full bg-primary/80" />
+        <span className="w-full flex-1 rounded-sm bg-surface" />
+      </span>
+    );
+  }
+  if (kind === "split") {
+    return (
+      <span aria-hidden="true" className="flex h-10 w-full flex-col gap-1 rounded-md border border-line bg-subtle p-1">
+        <span className="h-2 w-full rounded-sm bg-field/40" />
+        <span className="grid flex-1 grid-cols-2 gap-1">
+          <span className="rounded-sm bg-surface" />
+          <span className="rounded-sm bg-primary/25" />
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden="true" className="flex h-10 w-full flex-col gap-1 rounded-md border border-line bg-subtle p-1">
+      <span className="h-2.5 w-full rounded-sm bg-primary/80" />
+      <span className="flex-1 rounded-sm bg-surface" />
+    </span>
+  );
+}
 
 function BoundedNumber({
   label,
@@ -56,16 +132,70 @@ export function LayoutPanel({
   onChange: (next: LayoutConfig) => void;
 }) {
   const patch = (partial: Partial<LayoutConfig>) => onChange({ ...value, ...partial });
+  const activeNav = resolvedNavStyle(value);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Layout Designer</h2>
         <Badge tone={isConfigured ? "success" : "neutral"}>{isConfigured ? "Active" : "Defaults"}</Badge>
       </div>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Layout &amp; Navbar Presets (1-Click)</p>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Layout and navbar presets">
+          {LAYOUT_NAV_PRESETS.map((preset) => {
+            const active =
+              value.template === preset.patch.template &&
+              activeNav === preset.patch.navStyle;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch(preset.patch)}
+                className={`flex min-w-0 flex-col gap-1.5 rounded-xl border p-2.5 text-left transition-colors ${active ? "border-2 border-primary bg-subtle" : "border-line bg-surface hover:border-primary"}`}
+              >
+                <NavSketch kind={preset.sketch} />
+                <span className="block truncate text-xs font-semibold text-ink">{preset.label}</span>
+                <span className="block text-[11px] leading-tight text-muted">{preset.summary}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Navigation style">
+          {(props) => (
+            <select
+              {...props}
+              className="input"
+              value={activeNav}
+              onChange={(e) => {
+                const navStyle = e.target.value as NavStyle;
+                patch({
+                  navStyle,
+                  ...(navStyle === "sidebar-rail" ? { collapsibleSidebar: true } : {}),
+                });
+              }}
+            >
+              {(Object.entries(NAV_STYLE_LABELS) as [NavStyle, string][]).map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
+              ))}
+            </select>
+          )}
+        </Field>
         <Field label="Layout template">
           {(props) => (
-            <select {...props} className="input" value={value.template} onChange={(e) => patch({ template: e.target.value as LayoutConfig["template"] })}>
+            <select
+              {...props}
+              className="input"
+              value={value.template}
+              onChange={(e) => {
+                const template = e.target.value as LayoutConfig["template"];
+                patch({ template, navStyle: defaultNavStyleForTemplate(template) });
+              }}
+            >
               <option value="dashboard">Dashboard</option>
               <option value="sidebar">Sidebar</option>
               <option value="top-nav">Top nav</option>
