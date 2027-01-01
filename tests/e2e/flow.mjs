@@ -470,9 +470,15 @@ try {
     (await page.getByRole("heading", { name: /Visual Studio/i }).isVisible()) &&
     (await page.getByRole("link", { name: /Buka AI Settings/i }).count()) === 0;
   await btn("Reset Filter").click();
+  await page.getByLabel("Cari panduan menu atau fitur").fill("Floating Pill");
+  const guideLayoutOk = await page.getByRole("heading", { name: /Desainer Layout, 6 Preset Navbar/i }).isVisible();
+  await btn("Reset Filter").click();
   await page.getByRole("group", { name: "Kategori panduan" }).getByRole("button", { name: "Instalasi & FAQ", exact: true }).click();
-  const guideInstallOk = await page.getByText(".agents/skills/<slug>/").first().isVisible();
-  check("sidebar User Guide covers menus, filters by keyword and shows install guide", guideFilteredOk && guideInstallOk);
+  const guideInstallOk =
+    (await page.getByText(".agents/skills/<slug>/").first().isVisible()) &&
+    (await page.getByRole("heading", { name: "ChatGPT", exact: true }).isVisible()) &&
+    (await page.getByRole("heading", { name: "Claude / Claude Code", exact: true }).isVisible());
+  check("sidebar User Guide covers menus, filters by keyword and shows 5-platform install guide", guideFilteredOk && guideLayoutOk && guideInstallOk);
 
   const cross = await page.request.post(`${BASE}/api/skills`, { data: {}, headers: { origin: "https://evil.example" } });
   const plain = await page.request.post(`${BASE}/api/skills`, { data: "x=1", headers: { "content-type": "text/plain" } });
