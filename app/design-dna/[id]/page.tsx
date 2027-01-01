@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TypographyPicker } from "@/components/typography-picker";
 import { Alert, Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { api, type RequestError, useLoad, useUnsavedWarning } from "@/lib/client";
 import { autoFixColors, generateDarkPalette, textPairs } from "@/lib/contrast";
+import { resolvePreviewFont } from "@/lib/fonts";
 import type { Colors, DesignDna, DnaEntry } from "@/lib/types";
 
 const COLOR_FIELDS: [keyof Colors, string][] = [["canvas", "Canvas"], ["surface", "Surface"], ["primary", "Primary"], ["onPrimary", "On primary"], ["secondary", "Secondary text"], ["text", "Primary text"]];
@@ -167,12 +169,15 @@ export default function DnaEditor() {
               </>
             )}
           </section>
-          <section className="card grid gap-4 sm:grid-cols-2">
-            <h2 className="font-semibold sm:col-span-2">Typography</h2>
-            {text("Interface font", dna.typography.fontFamily, (fontFamily) => set({ typography: { ...dna.typography, fontFamily } }), "typography.fontFamily")}
-            {text("Monospace font", dna.typography.monoFontFamily, (monoFontFamily) => set({ typography: { ...dna.typography, monoFontFamily } }), "typography.monoFontFamily")}
-            {num("Base size (px)", dna.typography.baseSize, (baseSize) => set({ typography: { ...dna.typography, baseSize } }), 14, 20, "typography.baseSize")}
-            <Field label="Heading weight">{(p) => <select {...p} className="input" value={dna.typography.headingWeight} onChange={(e) => set({ typography: { ...dna.typography, headingWeight: Number(e.target.value) } })}>{[500, 600, 700, 800].map((w) => <option key={w}>{w}</option>)}</select>}</Field>
+          <section className="card flex flex-col gap-3">
+            <h2 className="font-semibold">Typography</h2>
+            <TypographyPicker
+              value={dna.typography}
+              onChange={(typography) => set({ typography })}
+              fontError={fieldError("typography.fontFamily")}
+              monoError={fieldError("typography.monoFontFamily")}
+              sizeError={fieldError("typography.baseSize")}
+            />
           </section>
           <section className="card grid gap-4 sm:grid-cols-2">
             <h2 className="font-semibold sm:col-span-2">Spacing</h2>
@@ -195,11 +200,11 @@ export default function DnaEditor() {
           {tab === "Contrast" ? (
             <ul className="text-sm">{pairs.map((p) => <li key={p.label} className="flex justify-between gap-3 border-t border-line py-2"><span>{p.label}</span><Badge tone={p.ratio >= 4.5 ? "success" : "warning"}>{p.ratio.toFixed(2)}:1 {p.ratio >= 4.5 ? "passes AA" : "fails AA"}</Badge></li>)}</ul>
           ) : (
-            <div aria-hidden="true" className="flex flex-col gap-3 p-4" style={{ background: c.canvas, color: c.text, fontFamily: dna.typography.fontFamily, fontSize: dna.typography.baseSize, borderRadius: dna.radius.lg }}>
+            <div aria-hidden="true" className="flex flex-col gap-3 p-4" style={{ background: c.canvas, color: c.text, fontFamily: resolvePreviewFont(dna.typography.fontFamily, "sans"), fontSize: dna.typography.baseSize, borderRadius: dna.radius.lg }}>
               <div className="flex flex-col gap-2 p-4" style={{ background: c.surface, borderRadius: dna.radius.default, boxShadow: { none: "none", low: "0 1px 3px rgba(15,23,42,.12)", medium: "0 4px 12px rgba(15,23,42,.18)" }[dna.shadow.style] }}>
                 <span style={{ fontWeight: dna.typography.headingWeight, fontSize: "1.4em" }}>Heading sample</span>
                 <span style={{ color: c.secondary }}>Secondary text on a surface.</span>
-                {tab === "Typography" ? <code style={{ fontFamily: dna.typography.monoFontFamily }}>const token = &quot;mono&quot;;</code> : (
+                {tab === "Typography" ? <code style={{ fontFamily: resolvePreviewFont(dna.typography.monoFontFamily, "mono") }}>const token = &quot;mono&quot;;</code> : (
                   <span className="flex gap-2">
                     <span className="px-4 py-2 font-semibold" style={{ background: c.primary, color: c.onPrimary, borderRadius: dna.radius.sm }}>Primary action</span>
                     <span className="border px-4 py-2" style={{ borderColor: c.secondary, borderRadius: dna.radius.sm }}>Secondary</span>

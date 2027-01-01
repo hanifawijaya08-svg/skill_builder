@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LivePreview, type PreviewFocus, type PreviewTheme } from "@/components/live-preview";
 import { useRegenerate } from "@/components/regenerate-dialog";
 import { SaveError, SavePill } from "@/components/save-status";
+import { TypographyPicker } from "@/components/typography-picker";
 import { Alert, Badge, Field, Loading, PageHeader, Stepper } from "@/components/ui";
 import { AuthUiPanel, ComponentsPanel, EmbedsPanel, LayoutPanel, MotionPanel, ResponsivePanel } from "@/components/visual-panels";
 import { useProject } from "@/lib/client";
@@ -242,56 +243,11 @@ export default function VisualWorkspace() {
               )}
 
               <h2 className="font-semibold">Typography</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Interface font">
-                  {(props) => (
-                    <input
-                      {...props}
-                      className="input"
-                      value={dna.typography.fontFamily}
-                      onChange={(e) => patchDna((d) => ({ ...d, typography: { ...d.typography, fontFamily: e.target.value } }))}
-                    />
-                  )}
-                </Field>
-                <Field label="Mono font">
-                  {(props) => (
-                    <input
-                      {...props}
-                      className="input"
-                      value={dna.typography.monoFontFamily}
-                      onChange={(e) => patchDna((d) => ({ ...d, typography: { ...d.typography, monoFontFamily: e.target.value } }))}
-                    />
-                  )}
-                </Field>
-                <Field label="Base size (px)">
-                  {(props) => (
-                    <input
-                      {...props}
-                      type="number"
-                      min={14}
-                      max={20}
-                      className="input"
-                      value={dna.typography.baseSize}
-                      onChange={(e) => {
-                        const n = Math.min(20, Math.max(14, Number(e.target.value) || 16));
-                        patchDna((d) => ({ ...d, typography: { ...d.typography, baseSize: n } }));
-                      }}
-                    />
-                  )}
-                </Field>
-                <Field label="Heading weight">
-                  {(props) => (
-                    <select
-                      {...props}
-                      className="input"
-                      value={dna.typography.headingWeight}
-                      onChange={(e) => patchDna((d) => ({ ...d, typography: { ...d.typography, headingWeight: Number(e.target.value) } }))}
-                    >
-                      {[500, 600, 700, 800].map((w) => <option key={w} value={w}>{w}</option>)}
-                    </select>
-                  )}
-                </Field>
-              </div>
+              <TypographyPicker
+                value={dna.typography}
+                onChange={(typography) => patchDna((d) => ({ ...d, typography }))}
+                compact
+              />
 
               <h2 className="font-semibold">Spacing, Radius &amp; Shadow</h2>
               <div className="grid gap-3 sm:grid-cols-2">

@@ -282,8 +282,10 @@ try {
   await btn("Save Checkpoint").click();
   await page.getByText("Before font tweak").first().waitFor();
   await page.goto(`${BASE}/skills/${id}/visual`);
-  await page.getByLabel("Interface font").fill("IBM Plex Sans");
+  await page.getByRole("group", { name: "Curated font pairings" }).getByRole("button", { name: /Enterprise/i }).click();
   await saved();
+  const pairingSelected = (await page.getByLabel("Interface font").inputValue()) === "IBM Plex Sans" &&
+    (await page.getByLabel("Mono font").inputValue()) === "IBM Plex Mono";
   const staleBannerVisible = await page.getByRole("button", { name: "Regenerate instructions now", exact: true }).isVisible();
   await page.goto(`${BASE}/skills/${id}/versions`);
   await page.getByRole("button", { name: /Preview changes for Before font tweak/i }).first().click();
@@ -292,7 +294,7 @@ try {
   await page.getByRole("button", { name: "Restore Before font tweak" }).first().click();
   await page.getByText("Pre-restore").first().waitFor();
   await shot("versions");
-  check("version history previews diff, shows stale banner in Visual Studio and creates Pre-restore backup", snapPreviewOk && staleBannerVisible);
+  check("version history previews diff, font pairing updates live, stale banner shows and restores backup", snapPreviewOk && staleBannerVisible && pairingSelected);
 
   // M2a: Individual file, Design Tokens & Multi-Platform Combined Markdown export
   await page.goto(`${BASE}/skills/${id}/export`);

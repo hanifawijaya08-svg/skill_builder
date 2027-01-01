@@ -1,5 +1,6 @@
 "use client";
 import { useState, type CSSProperties } from "react";
+import { resolvePreviewFont } from "@/lib/fonts";
 import { resolvedVisual } from "@/lib/visual-defaults";
 import type { SkillConfig } from "@/lib/types";
 
@@ -79,8 +80,8 @@ export function LivePreview({
     "--pv-radius": `${d.radius.default}px`,
     "--pv-radius-lg": `${d.radius.lg}px`,
     "--pv-shadow": SHADOW_MAP[d.shadow.style],
-    "--pv-font": `"${d.typography.fontFamily}", system-ui, sans-serif`,
-    "--pv-mono": `"${d.typography.monoFontFamily}", ui-monospace, monospace`,
+    "--pv-font": resolvePreviewFont(d.typography.fontFamily, "sans"),
+    "--pv-mono": resolvePreviewFont(d.typography.monoFontFamily, "mono"),
     "--pv-size": `${fontPx}px`,
     "--pv-heading-weight": String(d.typography.headingWeight),
     "--pv-pad": pad,
